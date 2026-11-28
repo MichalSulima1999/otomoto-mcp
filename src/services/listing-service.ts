@@ -1,0 +1,115 @@
+/**
+ * Listing details service: cache lookup -> fetch -> parse -> persist -> report changes.
+ */
+
+import { createHash } from "node:crypto";
+import type { AppConfig } from "../config/config.js";
+import type { ScopedLogger } from "../utils/logger.js";
+import type { CacheRepository } from "../storage/cache-repository.js";
+import type { ListingsRepository } from "../storage/listings-repository.js";
+import { type OtomotoHttpClient } from "../otomoto/client.js";
+import { assertListingUrl, parseDetailHtml } from "../otomoto/parser.js";
+import { type UrlBuilder } from "../otomoto/url-builder.js";
+import type { CarListing, ListingDetailsResult } from "../otomoto/types.js";
+import { ListingNotFoundError } from "../errors/application-errors.js";
+
+export class ListingService {
+  private readonly config: AppConfig;
+  private readonly logger: ScopedLogger;
+  private readonly http: OtomotoHttpClient;
+  private readonly cache: CacheRepository;
+  private readonly listings: ListingsRepository;
+  private readonly urlBuilder: UrlBuilder;
+
+  constructor(deps: {
+    config: AppConfig;
+    logger: ScopedLogger;
+    http: OtomotoHttpClient;
+    cache: CacheRepository;
+    listings: ListingsRepository;
+    urlBuilder: UrlBuilder;
+  }) {
+    this.config = deps.config;
+    this.logger = deps.logger;
+    this.http = deps.http;
+    this.cache = deps.cache;
+    this.listings = deps.listings;
+    this.urlBuilder = deps.urlBuilder;
+  }
+
+  async getDetails(
+    url: string,
+    forceRefresh = false,
+  ): Promise<ListingDetailsResult> {
+    assertListingUrl(url);
+    const canonical = this.urlBuilder.canonicalizeListingUrl(url);
+    const key = `details:${createHash("sha256").update(canonical).digest("hex")}`;
+
+    if (!forceRefresh) {
+      const cached = this.cache.get<CarListing>(key);
+      if (cached && !cached.expired) {
+        this.logger.debug("details served from cache", {
+          key,
+          ageMs: cached.ageMs,
+        });
+        return {
+          listing: cached.payload,
+          cached: true,
+          cacheAgeMs: cached.ageMs,
+          warnings: [],
+        };
+      }
+    }
+
+    const response = await this.http.get(canonical);
+    if (
+      response.status === 404 ||
+      response.status === 410 ||
+      response.status === 520
+    ) {
+      throw new ListingNotFoundError(canonical, {
+        httpStatus: response.status,
+        retryable: false,
+      });
+    }
+
+    const { listing, warnings } = parseDetailHtml(response.body, canonical);
+    const previous = this.listings.findByUrl(listing.url);
+    // The repository write is atomic and throws on failure, so this result is
+    // only produced after the listing has actually been persisted.
+    const { changedFields } = this.listings.upsert(listing, Date.now(), {
+      provenance: "detail",
+    });
+
+    if (changedFields.length > 0) {
+      warnings.push(
+        `Listing changed since last retrieval: ${changedFields.join(", ")}.`,
+      );
+    }
+    if (
+      previous &&
+      previous.payload.price !== undefined &&
+      listing.price !== undefined
+    ) {
+      if (previous.payload.price !== listing.price) {
+        warnings.push(
+          `Price changed from ${previous.payload.price} to ${listing.price} ${listing.currency ?? ""}`.trim(),
+        );
+      }
+    }
+
+    this.cache.set(key, "details", listing, this.config.cacheTtlDetailsMs);
+    this.logger.info("details retrieved", {
+      id: listing.id,
+      price: listing.price,
+      warnings: warnings.length,
+    });
+
+    return {
+      listing,
+      cached: false,
+      cacheAgeMs: null,
+      warnings,
+    };
+  }
+}
