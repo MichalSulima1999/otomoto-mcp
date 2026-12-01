@@ -1,0 +1,62 @@
+{
+  "schemaVersion": 1,
+  "records": [
+    {
+      "id": "skoda-fabia-i-oceny-karoseria",
+      "make": "Skoda",
+      "model": "Fabia I",
+      "generation": "I",
+      "years": { "from": 1999, "to": 2007 },
+      "category": "owner-sentiment",
+      "claim": "Ocena całej generacji to 1 445 ocen, średnia 3,94 i 66% „kupiłoby ponownie”; najwyżej oceniana jest skrzynia biegów (4,22), najniżej karoseria (3,59) — bezpośredni sygnał, że rdza jest słabym punktem.",
+      "language": "pl",
+      "sourceType": "community",
+      "sourceUrl": "https://www.autocentrum.pl/oceny/skoda/fabia/i/hatchback/",
+      "publisher": "AutoCentrum",
+      "accessedAt": "2026-11-27",
+      "sampleSize": 1445,
+      "confidence": "high",
+      "inspectionPoints": [
+        "Oględziny blacharskie progów, błotników, klapy bagażnika i podłogi.",
+        "Sprawdź zawieszenie przednie i sprzęgło przy 200 tys. km."
+      ]
+    },
+    {
+      "id": "skoda-fabia-i-typowe-1-4",
+      "make": "Skoda",
+      "model": "Fabia I",
+      "generation": "I",
+      "engine": "1.4 16V 75 KM",
+      "years": { "from": 1999, "to": 2007 },
+      "category": "typical-faults",
+      "claim": "W wersji 1.4 16V właściciele wskazują cewki zapłonowe, pasek rozrządu i pompę wody oraz wycieki oleju; 1.2 HTP (3 cylindry) jest prosty, ale słaby i głośny — do miasta wystarczy, na trasę nie.",
+      "language": "pl",
+      "sourceType": "community",
+      "sourceUrl": "https://www.autocentrum.pl/oceny/skoda/fabia/i/hatchback/",
+      "publisher": "AutoCentrum",
+      "accessedAt": "2026-11-27",
+      "confidence": "medium",
+      "inspectionPoints": [
+        "Sprawdź cewki zapłonowe, pasek rozrządu i pompę wody.",
+        "Szukaj wycieków oleju."
+      ]
+    },
+    {
+      "id": "skoda-fabia-i-koszty",
+      "make": "Skoda",
+      "model": "Fabia I",
+      "generation": "I",
+      "engine": "1.4 16V 75 KM",
+      "years": { "from": 1999, "to": 2007 },
+      "category": "running-costs",
+      "claim": "Fabia jest najczęściej wskazywana jako „auto, do którego wszystko jest”: tanie części, prosta konstrukcja, dużo egzemplarzy; pojawia się w każdym zestawieniu segmentu B w budżecie 5–10 tys. zł.",
+      "language": "pl",
+      "sourceType": "community",
+      "sourceUrl": "https://www.forumsamochodowe.pl/polecane-samochody-vt138212.htm",
+      "publisher": "ForumSamochodowe",
+      "accessedAt": "2026-11-27",
+      "confidence": "medium",
+      "inspectionPoints": []
+    }
+  ]
+}

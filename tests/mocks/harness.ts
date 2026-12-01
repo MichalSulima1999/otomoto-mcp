@@ -22,6 +22,11 @@ import { SearchService } from "../../src/services/search-service.js";
 import { ListingService } from "../../src/services/listing-service.js";
 import { ComparisonService } from "../../src/services/comparison-service.js";
 import { StatisticsService } from "../../src/services/statistics-service.js";
+import { ListingHistoryService } from "../../src/services/listing-history-service.js";
+import { MarketPositionService } from "../../src/services/market-position-service.js";
+import { EnrichmentService } from "../../src/services/enrichment-service.js";
+import { ModelInsightsService } from "../../src/services/model-insights-service.js";
+import { RecommendationService } from "../../src/services/recommendation-service.js";
 import type { FakeRoute } from "../mocks/fake-http-client.js";
 
 export interface Harness {
@@ -36,6 +41,11 @@ export interface Harness {
   details: ListingService;
   comparison: ComparisonService;
   statistics: StatisticsService;
+  history: ListingHistoryService;
+  marketPosition: MarketPositionService;
+  enrichment: EnrichmentService;
+  insights: ModelInsightsService;
+  recommendations: RecommendationService;
   dispose: () => void;
 }
 
@@ -121,6 +131,31 @@ export function createHarness(routes: FakeRoute[]): Harness {
     cache,
     listings,
   });
+  const history = new ListingHistoryService({
+    listings,
+    logger: logger.child("history"),
+  });
+  const marketPosition = new MarketPositionService({
+    config,
+    logger: logger.child("market-position"),
+    search,
+    details,
+    listings,
+    cache,
+  });
+  const enrichment = new EnrichmentService({
+    logger: logger.child("enrichment"),
+    details,
+  });
+  const insights = new ModelInsightsService({
+    logger: logger.child("model-insights"),
+  });
+  const recommendations = new RecommendationService({
+    logger: logger.child("recommendations"),
+    search,
+    details,
+    insights,
+  });
 
   return {
     config,
@@ -134,6 +169,11 @@ export function createHarness(routes: FakeRoute[]): Harness {
     details,
     comparison,
     statistics,
+    history,
+    marketPosition,
+    enrichment,
+    insights,
+    recommendations,
     dispose: () => {
       db.close();
       rmSync(dir, { recursive: true, force: true });

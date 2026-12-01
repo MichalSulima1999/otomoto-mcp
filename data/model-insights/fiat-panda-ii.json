@@ -1,0 +1,64 @@
+{
+  "schemaVersion": 1,
+  "records": [
+    {
+      "id": "fiat-panda-ii-forum-1-2",
+      "make": "Fiat",
+      "model": "Panda II",
+      "generation": "II",
+      "engine": "1.2 8V 60 KM",
+      "years": { "from": 2003, "to": 2012 },
+      "category": "reliability",
+      "claim": "Na FiatKlubPolska właściciele zgodnie wybierają 1.2 zamiast 1.1: mniej pali i jest wyraźnie żwawszy. Przy regularnym serwisie silnik potrafi przejechać 350–400 tys. km.",
+      "language": "pl",
+      "sourceType": "community",
+      "sourceUrl": "https://fiatklubpolska.pl/panda-442/zakup-pandy-ii-silnik-1-1-vs-1-2-a-36659/",
+      "publisher": "FiatKlubPolska",
+      "accessedAt": "2026-11-27",
+      "confidence": "medium",
+      "inspectionPoints": [
+        "Sprawdź luz zaworowy — szczególnie przy instalacji LPG.",
+        "Sprawdź, czy biegi nie chrupią (olej w skrzyni co ok. 80 tys. km)."
+      ]
+    },
+    {
+      "id": "fiat-panda-ii-typowe-rdza",
+      "make": "Fiat",
+      "model": "Panda II",
+      "generation": "II",
+      "engine": "1.2 8V 60 KM",
+      "years": { "from": 2003, "to": 2012 },
+      "category": "typical-faults",
+      "claim": "Właściciele wskazują progi i podłogę jako typowe miejsca korozji Pand; zaniedbany luz zaworowy prowadzi do wypalonych gniazd.",
+      "language": "pl",
+      "sourceType": "community",
+      "sourceUrl": "https://fiatklubpolska.pl/panda-442/zakup-pandy-ii-silnik-1-1-vs-1-2-a-36659/",
+      "publisher": "FiatKlubPolska",
+      "accessedAt": "2026-11-27",
+      "confidence": "medium",
+      "inspectionPoints": [
+        "Oględziny progów i podłogi.",
+        "Sprawdź luz zaworowy i objawy wypalonych gniazd.",
+        "Przy przebiegach 200 tys. km sprawdź zawieszenie i sprzęgło."
+      ]
+    },
+    {
+      "id": "fiat-panda-ii-oceny",
+      "make": "Fiat",
+      "model": "Panda II",
+      "generation": "II",
+      "engine": "1.2 8V 60 KM",
+      "years": { "from": 2003, "to": 2012 },
+      "category": "owner-sentiment",
+      "claim": "Oceny właścicieli wersji 1.2 to tylko 5 ocen (średnia 4,20; 100% kupiłoby ponownie) — próbka jest zbyt mała, by wyciągać wnioski statystyczne.",
+      "language": "pl",
+      "sourceType": "community",
+      "sourceUrl": "https://www.autocentrum.pl/oceny/fiat/panda/ii/hatchback-5d/silnik-benzynowy-1.2-8v-60km-2003-2012/",
+      "publisher": "AutoCentrum",
+      "accessedAt": "2026-11-27",
+      "sampleSize": 5,
+      "confidence": "low",
+      "inspectionPoints": []
+    }
+  ]
+}

@@ -19,6 +19,33 @@ import { DatabaseError } from "../errors/application-errors.js";
 
 export type ListingProvenance = "search" | "detail" | "unknown";
 
+/** Lifecycle events observed by this server for a listing URL. */
+export type ListingEventKind =
+  "created" | "price_changed" | "details_changed" | "removed" | "relisted";
+
+export interface ListingEvent {
+  kind: ListingEventKind;
+  /** When this server observed the event (not a source-side timestamp). */
+  observedAt: number;
+  price?: number;
+  currency?: string;
+  fromPrice?: number;
+  toPrice?: number;
+  changedFields?: string[];
+}
+
+export interface ListingHistory {
+  url: string;
+  /** False when this server has never observed the listing. */
+  known: boolean;
+  status: "active" | "removed" | "unknown";
+  currentPrice?: number;
+  currency?: string;
+  firstSeenAt: number | null;
+  lastSeenAt: number | null;
+  events: ListingEvent[];
+}
+
 export interface UpsertListingOptions {
   provenance?: ListingProvenance;
 }
@@ -130,6 +157,14 @@ export class ListingsRepository {
             now,
           );
 
+        this.recordLifecycleEvents(
+          canonicalUrl,
+          existing,
+          merged,
+          changedFields,
+          now,
+        );
+
         return { fingerprint, changedFields };
       });
     } catch (error) {
@@ -200,6 +235,157 @@ export class ListingsRepository {
       c: number;
     };
     return row.c;
+  }
+
+  /**
+   * Timestamp of the most recent successful observation, or null when this
+   * server has not observed any listing yet.
+   */
+  lastObservationAt(): number | null {
+    const row = this.db
+      .prepare("SELECT MAX(last_seen_at) AS last_seen_at FROM listings")
+      .get() as { last_seen_at?: number | null } | undefined;
+    const value = row?.last_seen_at;
+    return typeof value === "number" ? value : null;
+  }
+
+  /**
+   * Records that the source no longer serves a listing this server has seen.
+   * Unknown URLs are ignored: the absence of a page is only evidence for
+   * listings this server observed before.
+   */
+  markRemoved(url: string, now = Date.now()): boolean {
+    const canonicalUrl = canonicalListingUrl(url);
+    try {
+      return this.db.transaction(() => {
+        const known = this.db
+          .prepare("SELECT 1 AS present FROM listings WHERE url = ?")
+          .get(canonicalUrl);
+        if (!known) return false;
+        if (this.lastEventKind(canonicalUrl) === "removed") return false;
+        this.insertEvent(canonicalUrl, "removed", {}, now);
+        return true;
+      });
+    } catch (error) {
+      throw new DatabaseError("Could not record listing removal.", {
+        operation: "listings.markRemoved",
+        url: canonicalUrl,
+        reason: error instanceof Error ? error.message : String(error),
+      });
+    }
+  }
+
+  /** Returns the observed lifecycle of a listing URL. */
+  history(url: string): ListingHistory {
+    const canonicalUrl = canonicalListingUrl(url);
+    const stored = this.findByUrl(canonicalUrl);
+    const rows = this.db
+      .prepare(
+        `SELECT kind, value, observed_at FROM listing_events
+           WHERE url = ? ORDER BY observed_at ASC, id ASC`,
+      )
+      .all(canonicalUrl) as Array<Record<string, unknown>>;
+    const events = rows.map((row) => hydrateEvent(row));
+    const lastKind = events.at(-1)?.kind;
+
+    return {
+      url: canonicalUrl,
+      known: stored !== null || events.length > 0,
+      status:
+        lastKind === "removed"
+          ? "removed"
+          : stored
+            ? "active"
+            : events.length > 0
+              ? "removed"
+              : "unknown",
+      currentPrice: stored?.payload.price,
+      currency: stored?.payload.currency,
+      firstSeenAt: stored?.firstSeenAt ?? null,
+      lastSeenAt: stored?.lastSeenAt ?? null,
+      events,
+    };
+  }
+
+  /** Appends lifecycle events for one observation. */
+  private recordLifecycleEvents(
+    canonicalUrl: string,
+    existing: StoredListing | null,
+    merged: CarListing,
+    changedFields: string[],
+    now: number,
+  ): void {
+    const price = merged.price;
+    const currency = merged.currency;
+    if (!existing) {
+      this.insertEvent(
+        canonicalUrl,
+        "created",
+        price === undefined ? {} : { price, currency },
+        now,
+      );
+      return;
+    }
+
+    if (this.lastEventKind(canonicalUrl) === "removed") {
+      this.insertEvent(
+        canonicalUrl,
+        "relisted",
+        price === undefined ? {} : { price, currency },
+        now,
+      );
+    }
+
+    const previousPrice = existing.payload.price;
+    if (
+      previousPrice !== undefined &&
+      price !== undefined &&
+      previousPrice !== price
+    ) {
+      this.insertEvent(
+        canonicalUrl,
+        "price_changed",
+        { fromPrice: previousPrice, toPrice: price, currency },
+        now,
+      );
+    }
+
+    // A price change is reported by its own event, so the detail event lists
+    // only the remaining changed fields.
+    const detailChanges = changedFields.filter((field) => field !== "price");
+    if (detailChanges.length > 0) {
+      this.insertEvent(
+        canonicalUrl,
+        "details_changed",
+        { changedFields: detailChanges },
+        now,
+      );
+    }
+  }
+
+  private lastEventKind(canonicalUrl: string): ListingEventKind | null {
+    const row = this.db
+      .prepare(
+        `SELECT kind FROM listing_events WHERE url = ?
+           ORDER BY observed_at DESC, id DESC LIMIT 1`,
+      )
+      .get(canonicalUrl) as { kind?: string } | undefined;
+    const kind = row?.kind;
+    return isListingEventKind(kind) ? kind : null;
+  }
+
+  private insertEvent(
+    canonicalUrl: string,
+    kind: ListingEventKind,
+    value: Record<string, unknown>,
+    now: number,
+  ): void {
+    this.db
+      .prepare(
+        `INSERT INTO listing_events (url, kind, value, observed_at, source)
+           VALUES (?, ?, ?, ?, 'otomoto.pl')`,
+      )
+      .run(canonicalUrl, kind, JSON.stringify(value), now);
   }
 }
 
@@ -345,6 +531,50 @@ function mergeProvenance(
 function normaliseSourceId(sourceId: string | undefined): string | null {
   const trimmed = sourceId?.trim();
   return trimmed ? trimmed : null;
+}
+
+const LISTING_EVENT_KINDS: readonly ListingEventKind[] = [
+  "created",
+  "price_changed",
+  "details_changed",
+  "removed",
+  "relisted",
+];
+
+function isListingEventKind(value: unknown): value is ListingEventKind {
+  return (
+    typeof value === "string" &&
+    (LISTING_EVENT_KINDS as readonly string[]).includes(value)
+  );
+}
+
+/** Rebuilds a lifecycle event from a stored row. */
+function hydrateEvent(row: Record<string, unknown>): ListingEvent {
+  const kind = isListingEventKind(row.kind) ? row.kind : "details_changed";
+  let value: Record<string, unknown> = {};
+  try {
+    const parsed = JSON.parse(String(row.value ?? "{}")) as unknown;
+    if (parsed && typeof parsed === "object" && !Array.isArray(parsed)) {
+      value = parsed as Record<string, unknown>;
+    }
+  } catch {
+    value = {};
+  }
+
+  const event: ListingEvent = {
+    kind,
+    observedAt: Number(row.observed_at ?? 0),
+  };
+  if (typeof value.price === "number") event.price = value.price;
+  if (typeof value.currency === "string") event.currency = value.currency;
+  if (typeof value.fromPrice === "number") event.fromPrice = value.fromPrice;
+  if (typeof value.toPrice === "number") event.toPrice = value.toPrice;
+  if (Array.isArray(value.changedFields)) {
+    event.changedFields = value.changedFields.filter(
+      (field): field is string => typeof field === "string",
+    );
+  }
+  return event;
 }
 
 /** Re-exported so storage and fingerprinting use the same tracked-field list. */

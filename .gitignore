@@ -1,6 +1,9 @@
 node_modules/
 dist/
-data/
+# Runtime state (SQLite database) is ignored, the curated model-insight corpus
+# under data/model-insights/ is version-controlled.
+data/*
+!data/model-insights/
 coverage/
 .tmp-*/
 .worktrees/

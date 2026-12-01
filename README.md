@@ -244,13 +244,21 @@ source pages, so high pages do not skip rows.
 
 ## Tools
 
-| Tool                | Purpose                                                         |
-| ------------------- | --------------------------------------------------------------- |
-| `search_offers`     | Search listings with filters, pagination and structured results |
-| `get_offer_details` | Fetch and normalise one listing by URL                          |
-| `compare_offers`    | Compare 2–10 listings across key dimensions                     |
-| `get_search_url`    | Build an Otomoto search URL without any request                 |
-| `get_listing_stats` | Descriptive statistics for an observed sample                   |
+| Tool                  | Purpose                                                                      |
+| --------------------- | ---------------------------------------------------------------------------- |
+| `search_offers`       | Search listings with filters, pagination and structured results              |
+| `get_offer_details`   | Fetch and normalise one listing by URL                                       |
+| `compare_offers`      | Compare 2–10 listings across key dimensions                                  |
+| `get_search_url`      | Build an Otomoto search URL without any request                              |
+| `get_listing_stats`   | Descriptive statistics for an observed sample                                |
+| `get_price_history`   | Lifecycle and price history observed by this server for one listing          |
+| `get_market_position` | Percentile and quartiles of one listing inside a comparable cohort           |
+| `enrich_offers`       | Resolve 2–10 listings into full details in one call                          |
+| `get_model_insights`  | Cited, dated knowledge about a model from the curated corpus                 |
+| `recommend_cars`      | Shortlist with transparent reasons, cited risks and a pre-purchase checklist |
+
+The server also exposes the resource `otomoto://health` with the server version, cache
+size, the last successful source observation and the configured limits.
 
 Full parameter and result reference: [`docs/TOOLS.md`](./docs/TOOLS.md).
 The planned and deferred work is split into two plans in
@@ -260,7 +268,10 @@ Dated recommendation snapshots, including the live hatchback shortlist for the L
 are kept in [`docs/RECOMMENDATIONS.md`](./docs/RECOMMENDATIONS.md). The forum-based buyer's
 guide for the 5 000–10 000 zł budget is in
 [`docs/FORUM_RESEARCH_5_10K.md`](./docs/FORUM_RESEARCH_5_10K.md), and the fun-car research
-for the 30 000 zł budget is in [`docs/FUN_CARS_30K.md`](./docs/FUN_CARS_30K.md).
+for the 30 000 zł budget is in [`docs/FUN_CARS_30K.md`](./docs/FUN_CARS_30K.md). The
+curated, cited model knowledge served by `get_model_insights` lives in
+`data/model-insights/` and is described in
+[`docs/DATA_SOURCE.md`](./docs/DATA_SOURCE.md).
 
 ---
 
@@ -271,7 +282,7 @@ src/
 ├── index.ts                  # STDIO entry point, stdout guard
 ├── config/config.ts          # env parsing + validation
 ├── mcp/
-│   ├── register-tools.ts     # MCP server + 5 tool handlers
+│   ├── register-tools.ts     # MCP server + 10 tool handlers + health resource
 │   └── schemas.ts            # Zod schemas (validation + JSON Schema)
 ├── otomoto/
 │   ├── client.ts             # HTTP: rate limit, retries, blocking detection
@@ -279,10 +290,15 @@ src/
 │   ├── url-builder.ts        # filters -> public search URL
 │   ├── parser.ts             # __NEXT_DATA__ / JSON-LD / HTML fallbacks
 │   └── types.ts              # normalised CarListing + Zod schema
-├── services/                 # search, listing, comparison, statistics
-├── storage/                  # SQLite database, cache, listings
+├── services/                 # search, listing, comparison, statistics, history,
+│                             # market position, enrichment, insights, recommendations
+├── knowledge/                # curated model-insight corpus loader + schema
+├── storage/                  # SQLite database, cache, listings, listing events
 ├── utils/                    # normalize, retry, rate-limiter, logger, fingerprint
 └── errors/                   # structured error hierarchy
+
+data/
+└── model-insights/           # curated, cited, dated model knowledge (JSON)
 ```
 
 Separation of concerns is strict: HTTP, parsing, MCP protocol, business logic and
@@ -303,20 +319,21 @@ See [`docs/DATA_SOURCE.md`](./docs/DATA_SOURCE.md) for the full research report.
 
 ## Configuration
 
-| Variable                              | Default           | Purpose                        |
-| ------------------------------------- | ----------------- | ------------------------------ |
-| `OTOMOTO_MCP_TIMEOUT_MS`              | `30000`           | HTTP timeout                   |
-| `OTOMOTO_MCP_MIN_REQUEST_INTERVAL_MS` | `2000`            | Minimum gap between requests   |
-| `OTOMOTO_MCP_REQUEST_JITTER_MS`       | `750`             | Random extra delay             |
-| `OTOMOTO_MCP_MAX_CONCURRENT_REQUESTS` | `1`               | Concurrency cap                |
-| `OTOMOTO_MCP_MAX_RETRIES`             | `2`               | Retries for transient failures |
-| `OTOMOTO_MCP_CACHE_TTL_SEARCH_MS`     | `300000`          | Search cache TTL (5 min)       |
-| `OTOMOTO_MCP_CACHE_TTL_DETAILS_MS`    | `900000`          | Details cache TTL (15 min)     |
-| `OTOMOTO_MCP_CACHE_TTL_STATS_MS`      | `600000`          | Statistics cache TTL (10 min)  |
-| `OTOMOTO_MCP_DB_PATH`                 | `data/otomoto.db` | SQLite location                |
-| `OTOMOTO_MCP_USER_AGENT`              | Chrome UA         | Outgoing User-Agent            |
-| `OTOMOTO_MCP_LOG_LEVEL`               | `INFO`            | `ERROR`/`WARN`/`INFO`/`DEBUG`  |
-| `OTOMOTO_MCP_MAX_LISTINGS`            | `200`             | Cap for statistics samples     |
+| Variable                              | Default           | Purpose                         |
+| ------------------------------------- | ----------------- | ------------------------------- |
+| `OTOMOTO_MCP_TIMEOUT_MS`              | `30000`           | HTTP timeout                    |
+| `OTOMOTO_MCP_MIN_REQUEST_INTERVAL_MS` | `2000`            | Minimum gap between requests    |
+| `OTOMOTO_MCP_REQUEST_JITTER_MS`       | `750`             | Random extra delay              |
+| `OTOMOTO_MCP_MAX_CONCURRENT_REQUESTS` | `1`               | Concurrency cap                 |
+| `OTOMOTO_MCP_MAX_RETRIES`             | `2`               | Retries for transient failures  |
+| `OTOMOTO_MCP_CACHE_TTL_SEARCH_MS`     | `300000`          | Search cache TTL (5 min)        |
+| `OTOMOTO_MCP_CACHE_TTL_DETAILS_MS`    | `900000`          | Details cache TTL (15 min)      |
+| `OTOMOTO_MCP_CACHE_TTL_STATS_MS`      | `600000`          | Statistics cache TTL (10 min)   |
+| `OTOMOTO_MCP_DB_PATH`                 | `data/otomoto.db` | SQLite location                 |
+| `OTOMOTO_MCP_USER_AGENT`              | Chrome UA         | Outgoing User-Agent             |
+| `OTOMOTO_MCP_LOG_LEVEL`               | `INFO`            | `ERROR`/`WARN`/`INFO`/`DEBUG`   |
+| `OTOMOTO_MCP_MAX_LISTINGS`            | `200`             | Cap for statistics samples      |
+| `OTOMOTO_MCP_MAX_RESPONSE_BYTES`      | `2000000`         | Cap for one structured response |
 
 Invalid or out-of-range values fall back to the default with a warning on stderr.
 
@@ -328,7 +345,7 @@ Invalid or out-of-range values fall back to the default with a warning on stderr
 npm test
 ```
 
-18 suites, 222 tests covering:
+23 suites, 260 tests covering:
 
 - URL builder (path/query mapping, sorting, post-filters, URL validation)
 - Normalisers (Polish number formats, mileage, capacity, power, price, entities)
@@ -338,6 +355,10 @@ npm test
 - Statistics, fingerprints, config
 - Integration: search/details/comparison/statistics services with a fake HTTP layer,
   SQLite persistence, cache TTL, and MCP server registration
+- Integration: listing lifecycle and price history, market position, batch enrichment,
+  the curated model-insight corpus and the recommendation service
+- Contract tests for every MCP tool, the `otomoto://health` resource and the response
+  size limit
 
 No test touches the live network.
 
@@ -402,7 +423,9 @@ opencode mcp list
 ├── scripts/            # fixture generation + smoke tests (not shipped)
 ├── src/
 ├── tests/{unit,integration,fixtures,mocks}
-├── data/               # SQLite database (git-ignored)
+├── data/
+│   ├── model-insights/ # curated, cited model knowledge (version-controlled)
+│   └── *.db            # runtime SQLite database (git-ignored)
 ├── .env.example
 ├── AGENTS.md           # persistent coding-agent instructions
 ├── CONTRIBUTING.md     # human/agent contribution workflow

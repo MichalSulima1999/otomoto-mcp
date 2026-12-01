@@ -18,6 +18,8 @@ export interface AppConfig {
   userAgent: string;
   logLevel: LogLevelName;
   maxListingsPerRequest: number;
+  /** Hard cap on the size of one structured MCP response, in bytes. */
+  maxResponseBytes: number;
   sourceBaseUrl: string;
 }
 
@@ -37,6 +39,7 @@ const DEFAULTS: AppConfig = {
     "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36",
   logLevel: "INFO",
   maxListingsPerRequest: 200,
+  maxResponseBytes: 2_000_000,
   sourceBaseUrl: "https://www.otomoto.pl",
 };
 
@@ -157,6 +160,13 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): AppConfig {
       DEFAULTS.maxListingsPerRequest,
       1,
       1_000,
+      env,
+    ),
+    maxResponseBytes: readNumber(
+      "OTOMOTO_MCP_MAX_RESPONSE_BYTES",
+      DEFAULTS.maxResponseBytes,
+      1_024,
+      100_000_000,
       env,
     ),
     sourceBaseUrl: DEFAULTS.sourceBaseUrl,

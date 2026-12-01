@@ -1,0 +1,67 @@
+{
+  "schemaVersion": 1,
+  "records": [
+    {
+      "id": "honda-jazz-ii-forum-rdza",
+      "make": "Honda",
+      "model": "Jazz II",
+      "generation": "II",
+      "engine": "1.2/1.4",
+      "years": { "from": 2002, "to": 2008 },
+      "category": "typical-faults",
+      "claim": "W wątku o bezproblemowym aucie klasy B pada jednoznaczne ostrzeżenie: „jazz 1.2–1.4, funkcjonalny, powinien być bezawaryjny, niestety trzeba znaleźć bez rudej, większość niestety ma”.",
+      "language": "pl",
+      "sourceType": "community",
+      "sourceUrl": "https://forum.autokacik.pl/topic/404202-bezproblemowa-b-klasa/",
+      "publisher": "Autokącik",
+      "accessedAt": "2026-11-27",
+      "confidence": "medium",
+      "inspectionPoints": [
+        "Oględziny blacharskie progów, podłogi i tylnego zawieszenia.",
+        "Sprawdź okolice mocowania amortyzatorów.",
+        "Dokładny ogląd na podnośniku — bez niego nie ma sensu jechać dalej."
+      ]
+    },
+    {
+      "id": "honda-jazz-ii-oceny",
+      "make": "Honda",
+      "model": "Jazz II",
+      "generation": "II",
+      "engine": "1.4 83 KM",
+      "years": { "from": 2002, "to": 2008 },
+      "category": "owner-sentiment",
+      "claim": "W ocenach właścicieli Jazz II 1.4 ma średnią 4,43 przy 87% „kupiłoby ponownie” — najlepszy wynik w zestawieniu segmentu B; najwyżej oceniane są silnik, zawieszenie i przeniesienie napędu.",
+      "language": "pl",
+      "sourceType": "community",
+      "sourceUrl": "https://www.autocentrum.pl/oceny/honda/jazz/ii/silnik-benzynowy-1.4-83km-2002-2008/",
+      "publisher": "AutoCentrum",
+      "accessedAt": "2026-11-27",
+      "sampleSize": 135,
+      "confidence": "high",
+      "inspectionPoints": [
+        "Maglownica i przekładnia kierownicza — nasłuchaj stukania.",
+        "Jazda próbna: sprzęgło i skrzynia."
+      ]
+    },
+    {
+      "id": "honda-jazz-ii-korozja-glowny-filtr",
+      "make": "Honda",
+      "model": "Jazz II",
+      "generation": "II",
+      "engine": "1.2/1.4",
+      "years": { "from": 2002, "to": 2008 },
+      "category": "reliability",
+      "claim": "Korozja jest głównym filtrem zakupowym tej generacji — to ona odstrasza kupujących i utrzymuje cenę auta poniżej rynku podobnych modeli.",
+      "language": "pl",
+      "sourceType": "community",
+      "sourceUrl": "https://forum.autokacik.pl/topic/404202-bezproblemowa-b-klasa/",
+      "publisher": "Autokącik",
+      "accessedAt": "2026-11-27",
+      "confidence": "medium",
+      "inspectionPoints": [
+        "Pomiar grubości lakieru punktowo przy progach i nadkolach.",
+        "Sprawdź podłogę i kielichy."
+      ]
+    }
+  ]
+}

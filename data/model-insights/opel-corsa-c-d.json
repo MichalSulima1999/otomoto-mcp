@@ -1,0 +1,65 @@
+{
+  "schemaVersion": 1,
+  "records": [
+    {
+      "id": "opel-corsa-c-forum-rdza-normalna",
+      "make": "Opel",
+      "model": "Corsa C",
+      "generation": "C",
+      "engine": "1.2/1.4",
+      "years": { "from": 2000, "to": 2006 },
+      "category": "typical-faults",
+      "claim": "Corsa C za ok. 6 tys. zł jest uznawana za sensowną, o ile nie oczekuje się ideału — „rdza w 20-letnim aucie jest normalna”.",
+      "language": "pl",
+      "sourceType": "community",
+      "sourceUrl": "https://www.forumsamochodowe.pl/corsa-c-wystarczy-mi-takie-auto-opinie-mankamenty-vt106196.htm",
+      "publisher": "ForumSamochodowe",
+      "accessedAt": "2026-11-27",
+      "confidence": "medium",
+      "inspectionPoints": [
+        "Oględziny progów, nadkoli, klapy i podłogi.",
+        "Sprawdź elektrikę: czujniki, wiązki, moduły i centralny zamek."
+      ]
+    },
+    {
+      "id": "opel-corsa-d-oceny",
+      "make": "Opel",
+      "model": "Corsa D",
+      "generation": "D",
+      "engine": "1.4 90 KM",
+      "years": { "from": 2006, "to": 2010 },
+      "category": "owner-sentiment",
+      "claim": "Corsa D 1.4 90 KM ma 46 ocen, średnią 3,96 i 71% „kupiłoby ponownie” — najniższy wynik w segmencie B obok Fabii I; najlepiej oceniany układ jezdny (4,37), najsłabiej karoseria (4,00).",
+      "language": "pl",
+      "sourceType": "community",
+      "sourceUrl": "https://www.autocentrum.pl/oceny/opel/corsa/d/hatchback-5d/silnik-benzynowy-1.4-twinport-ecotec-90km-2006-2010/",
+      "publisher": "AutoCentrum",
+      "accessedAt": "2026-11-27",
+      "sampleSize": 46,
+      "confidence": "medium",
+      "inspectionPoints": [
+        "Sprawdź zawieszenie i sprzęgło.",
+        "Unikaj egzemplarzy po nauce jazdy — zużyte sprzęgło, skrzynia i zawieszenie."
+      ]
+    },
+    {
+      "id": "opel-corsa-c-d-silniki",
+      "make": "Opel",
+      "model": "Corsa C/D",
+      "engine": "1.2/1.4",
+      "years": { "from": 2000, "to": 2010 },
+      "category": "reliability",
+      "claim": "Silniki 1.2 i 1.4 są proste, ale wrażliwe na zaniedbane wymiany oleju.",
+      "language": "pl",
+      "sourceType": "community",
+      "sourceUrl": "https://www.forumsamochodowe.pl/corsa-c-wystarczy-mi-takie-auto-opinie-mankamenty-vt106196.htm",
+      "publisher": "ForumSamochodowe",
+      "accessedAt": "2026-11-27",
+      "confidence": "medium",
+      "inspectionPoints": [
+        "Sprawdź historię wymian oleju i stan oleju na bagnetce.",
+        "Nasłuchaj pracy silnika na zimno."
+      ]
+    }
+  ]
+}

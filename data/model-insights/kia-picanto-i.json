@@ -1,0 +1,64 @@
+{
+  "schemaVersion": 1,
+  "records": [
+    {
+      "id": "kia-picanto-i-forum-bezawaryjnosc",
+      "make": "Kia",
+      "model": "Picanto I",
+      "generation": "I",
+      "engine": "1.1 65 KM",
+      "years": { "from": 2004, "to": 2010 },
+      "category": "reliability",
+      "claim": "Właściciele chwalą bezawaryjność — egzemplarze po 143 tys. km bez poważnych napraw; wadą wymienianą najczęściej jest twarde zawieszenie.",
+      "language": "pl",
+      "sourceType": "community",
+      "sourceUrl": "https://forum.autokacik.pl/topic/337745-kia-picanto-i-11-jakie%C5%9B-opinie/",
+      "publisher": "Autokącik",
+      "accessedAt": "2026-11-27",
+      "confidence": "medium",
+      "inspectionPoints": [
+        "Sprawdź sprzęgło i zawieszenie.",
+        "Silnik 1.1 jest wystarczający do miasta, na trasę słaby."
+      ]
+    },
+    {
+      "id": "kia-picanto-i-typowe-rdza",
+      "make": "Kia",
+      "model": "Picanto I",
+      "generation": "I",
+      "engine": "1.1 65 KM",
+      "years": { "from": 2004, "to": 2010 },
+      "category": "typical-faults",
+      "claim": "Właściciele wskazują rdzę klapy bagażnika i progów oraz utrudnioną wymianę żarówek H4 jako słabe punkty tej generacji.",
+      "language": "pl",
+      "sourceType": "community",
+      "sourceUrl": "https://forum.autokacik.pl/topic/337745-kia-picanto-i-11-jakie%C5%9B-opinie/",
+      "publisher": "Autokącik",
+      "accessedAt": "2026-11-27",
+      "confidence": "medium",
+      "inspectionPoints": [
+        "Oględziny klapy bagażnika i progów.",
+        "Sprawdź działanie świateł i żarówek H4.",
+        "Sprawdź elektrykę."
+      ]
+    },
+    {
+      "id": "kia-picanto-i-oceny",
+      "make": "Kia",
+      "model": "Picanto I",
+      "generation": "I",
+      "engine": "1.1 65 KM",
+      "years": { "from": 2004, "to": 2010 },
+      "category": "owner-sentiment",
+      "claim": "W ocenach właścicieli Picanto I 1.1 ma 37 ocen, średnią 4,35 i 94% „kupiłoby ponownie” — najwyższy odsetek w zestawieniu segmentu B.",
+      "language": "pl",
+      "sourceType": "community",
+      "sourceUrl": "https://www.autocentrum.pl/oceny/kia/picanto/i/hatchback-5d/silnik-benzynowy-1.1-dohc-65km-2004-2010/",
+      "publisher": "AutoCentrum",
+      "accessedAt": "2026-11-27",
+      "sampleSize": 37,
+      "confidence": "medium",
+      "inspectionPoints": []
+    }
+  ]
+}

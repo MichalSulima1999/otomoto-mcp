@@ -68,29 +68,50 @@ export function sourcePageFixture(
   page: number,
   total = 64,
   count = 32,
+  first?: { url: string; price: number; omitMake?: boolean },
 ): string {
-  const edges = Array.from({ length: count }, (_, index) => ({
-    node: {
-      id: `${page}-${index}`,
-      title: `Listing ${page}-${index}`,
-      url: `https://www.otomoto.pl/osobowe/oferta/test-${page}-${index}-ID${page}${index}.html`,
-      location: {
-        city: { name: "Test City" },
-        region: { name: "Test Region" },
+  const edges = Array.from({ length: count }, (_, index) => {
+    const isFirst = index === 0 && first !== undefined;
+    const parameters = [
+      { key: "make", displayValue: "Toyota", value: "toyota" },
+      { key: "model", displayValue: "Corolla", value: "corolla" },
+      { key: "year", displayValue: "2020", value: "2020" },
+      { key: "mileage", displayValue: "100 000 km", value: "100000" },
+      { key: "fuel_type", displayValue: "Benzyna", value: "petrol" },
+      { key: "gearbox", displayValue: "Manualna", value: "manual" },
+      { key: "body_type", displayValue: "Kompakt", value: "compact" },
+      {
+        key: "transmission",
+        displayValue: "Na przednie koła",
+        value: "front-wheel",
       },
-      price: {
-        amount: { value: String(10000 + index), currencyCode: "PLN" },
-        labels: [],
+    ];
+    return {
+      node: {
+        id: `${page}-${index}`,
+        title: `Listing ${page}-${index}`,
+        url: isFirst
+          ? first.url
+          : `https://www.otomoto.pl/osobowe/oferta/test-${page}-${index}-ID${page}${index}.html`,
+        location: {
+          city: { name: "Test City" },
+          region: { name: "Test Region" },
+        },
+        price: {
+          amount: {
+            value: String(isFirst ? first.price : 10000 + index),
+            currencyCode: "PLN",
+          },
+          labels: [],
+        },
+        parameters:
+          isFirst && first.omitMake === true
+            ? parameters.filter((parameter) => parameter.key !== "make")
+            : parameters,
+        seller: { __typename: "PrivateSeller" },
       },
-      parameters: [
-        { key: "make", displayValue: "Toyota", value: "toyota" },
-        { key: "model", displayValue: "Corolla", value: "corolla" },
-        { key: "year", displayValue: "2020", value: "2020" },
-        { key: "mileage", displayValue: "100 000 km", value: "100000" },
-      ],
-      seller: { __typename: "PrivateSeller" },
-    },
-  }));
+    };
+  });
   const advertSearch = {
     url: "https://www.otomoto.pl/osobowe/toyota/corolla",
     totalCount: total,
@@ -112,6 +133,11 @@ export function detailFixture(): string {
   return fixture("detail/detail-valid.html");
 }
 
+/** Detail page for a curated model (Toyota Yaris II), used by recommendation tests. */
+export function detailYarisFixture(): string {
+  return fixture("detail/detail-yaris.html");
+}
+
 export function realDetailFixture(): string {
   return fixture("detail-bmw-seria-3.html");
 }
@@ -120,6 +146,7 @@ export const fixtures = {
   searchFixture,
   realSearchFixture,
   detailFixture,
+  detailYarisFixture,
   realDetailFixture,
 };
 

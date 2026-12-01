@@ -11,7 +11,11 @@ import { z } from "zod";
 import type { AppConfig } from "../config/config.js";
 import { getLogger } from "../utils/logger.js";
 import type { ScopedLogger } from "../utils/logger.js";
-import { AppError, InternalError } from "../errors/application-errors.js";
+import {
+  AppError,
+  InternalError,
+  InvalidArgumentError,
+} from "../errors/application-errors.js";
 import { OtomotoHttpClient } from "../otomoto/client.js";
 import { UrlBuilder } from "../otomoto/url-builder.js";
 import { Database } from "../storage/database.js";
@@ -21,16 +25,36 @@ import { SearchService } from "../services/search-service.js";
 import { ListingService } from "../services/listing-service.js";
 import { ComparisonService } from "../services/comparison-service.js";
 import { StatisticsService } from "../services/statistics-service.js";
+import { ListingHistoryService } from "../services/listing-history-service.js";
+import { MarketPositionService } from "../services/market-position-service.js";
+import { EnrichmentService } from "../services/enrichment-service.js";
+import { ModelInsightsService } from "../services/model-insights-service.js";
+import { RecommendationService } from "../services/recommendation-service.js";
 import {
   compareOffersInputSchema,
+  enrichOffersInputSchema,
+  enrichOffersOutputSchema,
   getListingStatsInputSchema,
+  getMarketPositionInputSchema,
+  getMarketPositionOutputSchema,
+  getModelInsightsInputSchema,
+  getModelInsightsOutputSchema,
   getOfferDetailsInputSchema,
+  getPriceHistoryInputSchema,
+  getPriceHistoryOutputSchema,
   getSearchUrlInputSchema,
+  recommendCarsInputSchema,
+  recommendCarsOutputSchema,
   searchOffersInputSchema,
   type CompareOffersInput,
+  type EnrichOffersInput,
   type GetListingStatsInput,
+  type GetMarketPositionInput,
+  type GetModelInsightsInput,
   type GetOfferDetailsInput,
+  type GetPriceHistoryInput,
   type GetSearchUrlInput,
+  type RecommendCarsInput,
   type SearchOffersInput,
 } from "./schemas.js";
 import type { CarListing, SearchFilters } from "../otomoto/types.js";
@@ -45,6 +69,11 @@ export interface ServerContext {
   details: ListingService;
   comparison: ComparisonService;
   statistics: StatisticsService;
+  history: ListingHistoryService;
+  marketPosition: MarketPositionService;
+  enrichment: EnrichmentService;
+  insights: ModelInsightsService;
+  recommendations: RecommendationService;
   urlBuilder: UrlBuilder;
 }
 
@@ -91,6 +120,31 @@ export function createContext(
     cache,
     listings,
   });
+  const history = new ListingHistoryService({
+    listings,
+    logger: logger.child("history"),
+  });
+  const marketPosition = new MarketPositionService({
+    config,
+    logger: logger.child("market-position"),
+    search,
+    details,
+    listings,
+    cache,
+  });
+  const enrichment = new EnrichmentService({
+    logger: logger.child("enrichment"),
+    details,
+  });
+  const insights = new ModelInsightsService({
+    logger: logger.child("model-insights"),
+  });
+  const recommendations = new RecommendationService({
+    logger: logger.child("recommendations"),
+    search,
+    details,
+    insights,
+  });
 
   return {
     config,
@@ -102,11 +156,19 @@ export function createContext(
     details,
     comparison,
     statistics,
+    history,
+    marketPosition,
+    enrichment,
+    insights,
+    recommendations,
     urlBuilder,
   };
 }
 
-function toSearchUrlFilters(input: GetSearchUrlInput): SearchFilters {
+/** The filter fields shared by every search-like tool. */
+type SearchFilterFields = Omit<GetSearchUrlInput, "page" | "pageSize">;
+
+function toSearchUrlFilters(input: SearchFilterFields): SearchFilters {
   return {
     query: input.query,
     make: input.make,
@@ -134,22 +196,42 @@ function toSearchUrlFilters(input: GetSearchUrlInput): SearchFilters {
     sellerType: input.sellerType,
     sortBy: input.sortBy,
     sortOrder: input.sortOrder,
-    page: input.page,
-    pageSize: input.pageSize,
   };
 }
 
 function toSearchFilters(input: SearchOffersInput): SearchFilters {
   return {
     ...toSearchUrlFilters(input),
+    page: input.page,
+    pageSize: input.pageSize,
     forceRefresh: input.forceRefresh,
   };
 }
 
+/**
+ * Hard cap on the size of one structured tool response. A response above the
+ * limit is replaced by a structured error instead of being truncated, so the
+ * caller never receives a half-parsed payload.
+ */
+const DEFAULT_MAX_RESPONSE_BYTES = 2_000_000;
+
 function ok(
   structured: Record<string, unknown>,
   summary: string,
+  operation: string,
+  maxBytes = DEFAULT_MAX_RESPONSE_BYTES,
 ): CallToolResult {
+  const serialized = JSON.stringify(structured);
+  const bytes = Buffer.byteLength(serialized, "utf8");
+  if (bytes > maxBytes) {
+    return fail(
+      new InvalidArgumentError(
+        `The response exceeds the ${maxBytes}-byte limit (${bytes} bytes). Narrow the request.`,
+        { bytes, limit: maxBytes },
+      ),
+      operation,
+    );
+  }
   return {
     content: [{ type: "text", text: summary }],
     structuredContent: structured,
@@ -192,6 +274,23 @@ function fail(error: unknown, operation: string): CallToolResult {
   };
 }
 
+/**
+ * The public MCP tool catalogue. Kept in one place so diagnostics and
+ * documentation cannot drift from the registered tools.
+ */
+export const TOOL_NAMES = [
+  "search_offers",
+  "get_offer_details",
+  "compare_offers",
+  "get_search_url",
+  "get_listing_stats",
+  "get_price_history",
+  "get_market_position",
+  "enrich_offers",
+  "get_model_insights",
+  "recommend_cars",
+] as const;
+
 export function buildServer(ctx: ServerContext): McpServer {
   const server = new McpServer({
     name: "otomoto-mcp",
@@ -231,6 +330,8 @@ export function buildServer(ctx: ServerContext): McpServer {
             cacheAgeMs: result.cacheAgeMs,
           },
           formatSearchSummary(result),
+          "search_offers",
+          ctx.config.maxResponseBytes,
         );
       } catch (error) {
         return fail(error, "search_offers");
@@ -263,6 +364,8 @@ export function buildServer(ctx: ServerContext): McpServer {
             warnings: result.warnings,
           },
           formatDetailsSummary(result.listing, result.cached),
+          "get_offer_details",
+          ctx.config.maxResponseBytes,
         );
       } catch (error) {
         return fail(error, "get_offer_details");
@@ -296,6 +399,8 @@ export function buildServer(ctx: ServerContext): McpServer {
             retrievedAt: result.retrievedAt,
           },
           formatComparisonSummary(result),
+          "compare_offers",
+          ctx.config.maxResponseBytes,
         );
       } catch (error) {
         return fail(error, "compare_offers");
@@ -336,6 +441,8 @@ export function buildServer(ctx: ServerContext): McpServer {
               ? first.applied.map((f) => `${f.name}=${f.value}`).join(", ")
               : "none"
           }${first.postFiltered.length > 0 ? `\nPost-filtered locally: ${first.postFiltered.map((f) => f.name).join(", ")}` : ""}`,
+          "get_search_url",
+          ctx.config.maxResponseBytes,
         );
       } catch (error) {
         return fail(error, "get_search_url");
@@ -385,14 +492,279 @@ export function buildServer(ctx: ServerContext): McpServer {
           filters,
           input.maxListings ?? 50,
         );
-        return ok({ ok: true, stats }, formatStatsSummary(stats));
+        return ok(
+          { ok: true, stats },
+          formatStatsSummary(stats),
+          "get_listing_stats",
+          ctx.config.maxResponseBytes,
+        );
       } catch (error) {
         return fail(error, "get_listing_stats");
       }
     },
   );
 
+  server.registerTool(
+    "get_price_history",
+    {
+      title: "Get observed price history for an offer",
+      description:
+        "Return the lifecycle this server observed for one Otomoto listing: creation, price changes, detail changes, " +
+        "removal and relisting. Event timestamps are server-side observation times and cover only listings this " +
+        "server has fetched before.",
+      inputSchema: getPriceHistoryInputSchema.shape,
+      outputSchema: getPriceHistoryOutputSchema,
+      annotations: { readOnlyHint: true, openWorldHint: false },
+    },
+    async (args: GetPriceHistoryInput) => {
+      try {
+        const result = ctx.history.getHistory(args.url);
+        return ok(
+          {
+            ok: true,
+            url: result.url,
+            known: result.known,
+            status: result.status,
+            currentPrice: result.currentPrice,
+            currency: result.currency,
+            firstSeenAt: result.firstSeenAt,
+            lastSeenAt: result.lastSeenAt,
+            priceChanges: result.priceChanges,
+            events: result.events,
+            note: result.note,
+          },
+          formatHistorySummary(result),
+          "get_price_history",
+          ctx.config.maxResponseBytes,
+        );
+      } catch (error) {
+        return fail(error, "get_price_history");
+      }
+    },
+  );
+
+  server.registerTool(
+    "get_market_position",
+    {
+      title: "Place an offer inside a comparable cohort",
+      description:
+        "Compare one Otomoto listing with a cohort of comparable offers (same make and model, nearby years, mileage " +
+        "band, fuel, gearbox and body) and report the price percentile, median and quartiles. The result describes the " +
+        "observed sample only, reports the cohort definition and warns when the sample is small.",
+      inputSchema: getMarketPositionInputSchema.shape,
+      outputSchema: getMarketPositionOutputSchema,
+      annotations: { readOnlyHint: true, openWorldHint: true },
+    },
+    async (args: GetMarketPositionInput) => {
+      try {
+        const result = await ctx.marketPosition.compute(
+          args.url,
+          args.forceRefresh ?? false,
+        );
+        return ok(
+          {
+            ok: true,
+            listing: result.listing,
+            cohort: result.cohort,
+            price: result.price,
+            confidence: result.confidence,
+            warnings: result.warnings,
+            retrievedAt: result.retrievedAt,
+          },
+          formatMarketPositionSummary(result),
+          "get_market_position",
+          ctx.config.maxResponseBytes,
+        );
+      } catch (error) {
+        return fail(error, "get_market_position");
+      }
+    },
+  );
+
+  server.registerTool(
+    "enrich_offers",
+    {
+      title: "Enrich a shortlist of offers",
+      description:
+        "Resolve 2-10 Otomoto listings in one call and return the full detail data for each: specifications, " +
+        "equipment, photos, seller information and published damage flags. One failing URL does not fail the " +
+        "batch — it returns a structured error for that URL.",
+      inputSchema: enrichOffersInputSchema.shape,
+      outputSchema: enrichOffersOutputSchema,
+      annotations: { readOnlyHint: true, openWorldHint: true },
+    },
+    async (args: EnrichOffersInput) => {
+      try {
+        const result = await ctx.enrichment.enrich(
+          args.urls,
+          args.forceRefresh ?? false,
+        );
+        return ok(
+          {
+            ok: true,
+            results: result.results,
+            succeeded: result.succeeded,
+            failed: result.failed,
+            budget: result.budget,
+            warnings: result.warnings,
+            retrievedAt: result.retrievedAt,
+          },
+          formatEnrichmentSummary(result),
+          "enrich_offers",
+          ctx.config.maxResponseBytes,
+        );
+      } catch (error) {
+        return fail(error, "enrich_offers");
+      }
+    },
+  );
+
+  server.registerTool(
+    "get_model_insights",
+    {
+      title: "Get cited insights about a model",
+      description:
+        "Return dated, cited knowledge about a make/model from the curated, offline corpus: reliability, typical " +
+        "faults, running costs and owner sentiment, each with its source, publisher and date. Community entries are " +
+        "opinions about a generation, never a statement about the condition of one listing. No score is produced.",
+      inputSchema: getModelInsightsInputSchema.shape,
+      outputSchema: getModelInsightsOutputSchema,
+      annotations: { readOnlyHint: true, openWorldHint: false },
+    },
+    async (args: GetModelInsightsInput) => {
+      try {
+        const result = ctx.insights.query({
+          make: args.make,
+          model: args.model,
+          ...(args.generation !== undefined
+            ? { generation: args.generation }
+            : {}),
+          ...(args.engine !== undefined ? { engine: args.engine } : {}),
+        });
+        return ok(
+          {
+            ok: true,
+            query: result.query,
+            matched: result.matched,
+            insights: result.insights,
+            sources: result.sources,
+            coverage: result.coverage,
+            note: result.note,
+            warnings: result.warnings,
+          },
+          formatInsightsSummary(result),
+          "get_model_insights",
+          ctx.config.maxResponseBytes,
+        );
+      } catch (error) {
+        return fail(error, "get_model_insights");
+      }
+    },
+  );
+
+  server.registerTool(
+    "recommend_cars",
+    {
+      title: "Recommend offers with transparent reasons",
+      description:
+        "Search the market with the given filters and return a shortlist of offers. Every ranking is transparent: " +
+        "each criterion reports its own value, weight and source, and the applied weights are echoed back. Model " +
+        "risks come from the cited knowledge base and are labelled as opinions about a generation. The tool never " +
+        "calls a car safe, problem-free or the best option.",
+      inputSchema: recommendCarsInputSchema.shape,
+      outputSchema: recommendCarsOutputSchema,
+      annotations: { readOnlyHint: true, openWorldHint: true },
+    },
+    async (args: RecommendCarsInput) => {
+      try {
+        const result = await ctx.recommendations.recommend(
+          args.filters === undefined ? {} : toSearchUrlFilters(args.filters),
+          args.preferences ?? {},
+          args.forceRefresh ?? false,
+        );
+        return ok(
+          {
+            ok: true,
+            recommendations: result.recommendations,
+            cohort: result.cohort,
+            preferences: result.preferences,
+            weights: result.weights,
+            skipped: result.skipped,
+            budget: result.budget,
+            warnings: result.warnings,
+            retrievedAt: result.retrievedAt,
+          },
+          formatRecommendationsSummary(result),
+          "recommend_cars",
+          ctx.config.maxResponseBytes,
+        );
+      } catch (error) {
+        return fail(error, "recommend_cars");
+      }
+    },
+  );
+
+  registerHealthResource(server, ctx);
+
   return server;
+}
+
+/** Exposes server state, cache size and configured limits as a resource. */
+function registerHealthResource(server: McpServer, ctx: ServerContext): void {
+  server.registerResource(
+    "health",
+    "otomoto://health",
+    {
+      title: "Otomoto MCP server health",
+      description:
+        "Server version, observed listing count, cache size, knowledge-base state and the configured source limits.",
+      mimeType: "application/json",
+    },
+    async (uri) => {
+      const lastObservation = ctx.listings.lastObservationAt();
+      const corpus = ctx.insights.status();
+      const payload = {
+        status: "ok",
+        server: { name: "otomoto-mcp", version: "1.0.0" },
+        source: { baseUrl: ctx.config.sourceBaseUrl },
+        database: {
+          listings: ctx.listings.count(),
+          lastObservationAt:
+            lastObservation === null
+              ? null
+              : new Date(lastObservation).toISOString(),
+        },
+        cache: { entries: ctx.cache.count() },
+        knowledge: {
+          directory: corpus.directory,
+          records: corpus.records.length,
+          loadErrors: corpus.errors.length,
+          loadedAt: corpus.loadedAt,
+        },
+        limits: {
+          timeoutMs: ctx.config.timeoutMs,
+          minRequestIntervalMs: ctx.config.minRequestIntervalMs,
+          requestJitterMs: ctx.config.requestJitterMs,
+          maxConcurrentRequests: ctx.config.maxConcurrentRequests,
+          maxRetries: ctx.config.maxRetries,
+          maxListingsPerRequest: ctx.config.maxListingsPerRequest,
+          maxResponseBytes: ctx.config.maxResponseBytes,
+          cacheTtlSearchMs: ctx.config.cacheTtlSearchMs,
+          cacheTtlDetailsMs: ctx.config.cacheTtlDetailsMs,
+          cacheTtlStatsMs: ctx.config.cacheTtlStatsMs,
+        },
+      };
+      return {
+        contents: [
+          {
+            uri: uri.href,
+            mimeType: "application/json",
+            text: JSON.stringify(payload, null, 2),
+          },
+        ],
+      };
+    },
+  );
 }
 
 function formatSearchSummary(result: {
@@ -492,6 +864,137 @@ function formatStatsSummary(stats: {
   ]
     .filter(Boolean)
     .join("\n");
+}
+
+function formatHistorySummary(result: {
+  url: string;
+  known: boolean;
+  status: string;
+  currentPrice?: number;
+  priceChanges: number;
+  events: Array<{ kind: string; observedAt: number }>;
+}): string {
+  if (!result.known) {
+    return `No observations for ${result.url}: this server has never fetched this listing.`;
+  }
+  const lines = [
+    `Listing ${result.url} is ${result.status}.`,
+    result.currentPrice !== undefined
+      ? `Current observed price: ${result.currentPrice.toLocaleString("pl-PL")} PLN.`
+      : "No published price in the last observation.",
+    `Observed events: ${result.events.length} (price changes: ${result.priceChanges}).`,
+  ];
+  for (const event of result.events) {
+    lines.push(`- ${new Date(event.observedAt).toISOString()}: ${event.kind}`);
+  }
+  return lines.join("\n");
+}
+
+function formatMarketPositionSummary(result: {
+  listing: { url: string; price?: number };
+  cohort: { definition: string; sampleSize: number; pricedSampleSize: number };
+  price: {
+    percentile: number | null;
+    median: number | null;
+    rating: string;
+  };
+  confidence: string;
+  warnings: string[];
+}): string {
+  const pln = (value: number | null): string =>
+    value === null ? "n/a" : `${Math.round(value).toLocaleString("pl-PL")} PLN`;
+  const percentile =
+    result.price.percentile === null
+      ? "n/a"
+      : `${Math.round(result.price.percentile * 100)}%`;
+  const lines = [
+    `Cohort: ${result.cohort.definition}`,
+    `Observed comparable offers: ${result.cohort.sampleSize} (priced: ${result.cohort.pricedSampleSize}).`,
+    `Price percentile: ${percentile} | cohort median: ${pln(result.price.median)}`,
+    `Rating: ${result.price.rating} (confidence: ${result.confidence})`,
+  ];
+  for (const warning of result.warnings) lines.push(`- ${warning}`);
+  return lines.join("\n");
+}
+
+function formatEnrichmentSummary(result: {
+  succeeded: number;
+  failed: number;
+  results: Array<
+    | { url: string; ok: true; listing: { title?: string } }
+    | { url: string; ok: false; code: string; message: string }
+  >;
+}): string {
+  const lines = [
+    `Resolved ${result.succeeded} listing(s); ${result.failed} failed.`,
+  ];
+  for (const entry of result.results) {
+    lines.push(
+      entry.ok
+        ? `- ${entry.url}: ${entry.listing.title ?? "listing"}`
+        : `- ${entry.url}: failed (${entry.code}) ${entry.message}`,
+    );
+  }
+  return lines.join("\n");
+}
+
+function formatInsightsSummary(result: {
+  query: { make: string; model: string };
+  matched: number;
+  insights: Array<{
+    category: string;
+    claim: string;
+    publisher: string;
+    sourceUrl: string;
+    publishedAt?: string;
+    accessedAt: string;
+  }>;
+  warnings: string[];
+}): string {
+  const lines = [
+    `${result.matched} insight(s) for ${result.query.make} ${result.query.model}.`,
+  ];
+  for (const insight of result.insights) {
+    const date = insight.publishedAt ?? `accessed ${insight.accessedAt}`;
+    lines.push(
+      `- [${insight.category}] ${insight.claim} (${insight.publisher}, ${date}) ${insight.sourceUrl}`,
+    );
+  }
+  for (const warning of result.warnings) lines.push(`- ${warning}`);
+  return lines.join("\n");
+}
+
+function formatRecommendationsSummary(result: {
+  recommendations: Array<{
+    rank: number;
+    listing: { title?: string; url: string; price?: number };
+    score: { total: number | null };
+    reasons: string[];
+  }>;
+  cohort: {
+    sampleSize: number;
+    pricedSampleSize: number;
+    medianPrice: number | null;
+  };
+  warnings: string[];
+}): string {
+  const pln = (value: number | null): string =>
+    value === null ? "n/a" : `${Math.round(value).toLocaleString("pl-PL")} PLN`;
+  const lines = [
+    `Observed cohort: ${result.cohort.sampleSize} listing(s) (priced: ${result.cohort.pricedSampleSize}), median ${pln(result.cohort.medianPrice)}.`,
+  ];
+  for (const recommendation of result.recommendations) {
+    const score =
+      recommendation.score.total === null
+        ? "no score"
+        : `score ${recommendation.score.total}`;
+    lines.push(
+      `${recommendation.rank}. ${recommendation.listing.title ?? recommendation.listing.url} — ${score}`,
+    );
+    for (const reason of recommendation.reasons) lines.push(`   - ${reason}`);
+  }
+  for (const warning of result.warnings) lines.push(`- ${warning}`);
+  return lines.join("\n");
 }
 
 export function registerAllTools(server: McpServer, ctx: ServerContext): void {

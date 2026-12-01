@@ -158,6 +158,24 @@ export const MIGRATIONS: readonly Migration[] = [
       -- observations remain available across the identity migration.
     `,
   },
+  {
+    version: 4,
+    name: "listing lifecycle events",
+    up: `
+      -- Append-only observation log for a listing URL. It records what this
+      -- server saw, not a source-side timestamp.
+      CREATE TABLE IF NOT EXISTS listing_events (
+        id          INTEGER PRIMARY KEY AUTOINCREMENT,
+        url         TEXT NOT NULL,
+        kind        TEXT NOT NULL,
+        value       TEXT,
+        observed_at INTEGER NOT NULL,
+        source      TEXT NOT NULL DEFAULT 'otomoto.pl'
+      );
+      CREATE INDEX IF NOT EXISTS idx_listing_events_url
+        ON listing_events(url, observed_at);
+    `,
+  },
 ];
 
 export const LATEST_VERSION = MIGRATIONS[MIGRATIONS.length - 1]?.version ?? 0;

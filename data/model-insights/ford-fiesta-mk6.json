@@ -1,0 +1,63 @@
+{
+  "schemaVersion": 1,
+  "records": [
+    {
+      "id": "ford-fiesta-mk6-forum-bezproblemowa",
+      "make": "Ford",
+      "model": "Fiesta MK6",
+      "generation": "MK6",
+      "engine": "1.3/1.4",
+      "years": { "from": 2002, "to": 2008 },
+      "category": "reliability",
+      "claim": "W wątku o pierwszym aucie do 10–30 tys. zł Fiesta MK6 1.3 jest określana jako „totalnie bezproblemowe” auto: łańcuch rozrządu, spalanie ok. 5 l/100 km i tanie części.",
+      "language": "pl",
+      "sourceType": "community",
+      "sourceUrl": "https://www.forumsamochodowe.pl/pierwsze-auto-do-10-20-30-tys-pogubilem-sie-przez-opinie-znajomych-vt131667.htm",
+      "publisher": "ForumSamochodowe",
+      "accessedAt": "2026-11-27",
+      "confidence": "medium",
+      "inspectionPoints": [
+        "Nasłuchaj łańcucha rozrządu na zimnym silniku — „łańcuch” w ogłoszeniu bywa tylko hasłem.",
+        "Sprawdź olej i brak dymienia z oleju."
+      ]
+    },
+    {
+      "id": "ford-fiesta-mk6-typowe-rdza",
+      "make": "Ford",
+      "model": "Fiesta MK6",
+      "generation": "MK6",
+      "engine": "1.3/1.4",
+      "years": { "from": 2002, "to": 2008 },
+      "category": "typical-faults",
+      "claim": "Typowe dla egzemplarzy po 15 latach są: rdza progów, tylnych nadkoli i klapy, zużycie zawieszenia i sprzęgła oraz problemy z elektryką szyb i centralnego zamka.",
+      "language": "pl",
+      "sourceType": "community",
+      "sourceUrl": "https://www.forumsamochodowe.pl/pierwsze-auto-do-10-20-30-tys-pogubilem-sie-przez-opinie-znajomych-vt131667.htm",
+      "publisher": "ForumSamochodowe",
+      "accessedAt": "2026-11-27",
+      "confidence": "medium",
+      "inspectionPoints": [
+        "Oględziny progów, tylnych nadkoli i klapy.",
+        "Sprawdź szyby, centralny zamek i sprzęgło.",
+        "W wersji 1.4 16V sprawdź cewki zapłonowe, pasek rozrządu i pompę wody."
+      ]
+    },
+    {
+      "id": "ford-fiesta-mk6-koszty",
+      "make": "Ford",
+      "model": "Fiesta MK6",
+      "generation": "MK6",
+      "engine": "1.3",
+      "years": { "from": 2002, "to": 2008 },
+      "category": "running-costs",
+      "claim": "Wersja 1.3 (Duratec 8V) jest prosta i tania w serwisie; 1.4 16V jest żwawszy, ale droższy w naprawach.",
+      "language": "pl",
+      "sourceType": "community",
+      "sourceUrl": "https://www.forumsamochodowe.pl/pierwsze-auto-do-10-20-30-tys-pogubilem-sie-przez-opinie-znajomych-vt131667.htm",
+      "publisher": "ForumSamochodowe",
+      "accessedAt": "2026-11-27",
+      "confidence": "medium",
+      "inspectionPoints": []
+    }
+  ]
+}

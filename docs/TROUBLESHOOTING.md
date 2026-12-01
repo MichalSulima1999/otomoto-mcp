@@ -237,6 +237,34 @@ total from the number of observed rows.
    no listing rows. It is a parse-degradation flag, not a promise of a partial row set;
    check `warnings` and treat it as a parsing issue.
 
+## The response was rejected as too large
+
+**Symptom.** A tool returns `isError: true` with `code: "INVALID_ARGUMENT"` and a
+message about the response size limit.
+
+**Cause.** The structured response exceeded `OTOMOTO_MCP_MAX_RESPONSE_BYTES`
+(default 2 000 000 bytes). The response is replaced by an error — it is never
+truncated, so the payload always stays parseable.
+
+**Fix.** Narrow the request: a smaller `pageSize`, fewer `urls` in
+`enrich_offers`, a smaller `limit` in `recommend_cars`, or a narrower model query in
+`get_model_insights`. Raise the limit only if the caller can handle a larger payload.
+
+## The curated model insights are empty or missing
+
+**Symptom.** `get_model_insights` returns `matched: 0` and a warning that no curated
+insight is available.
+
+**Cause.** The corpus covers only the models researched so far (see
+`docs/FORUM_RESEARCH_5_10K.md`). An empty result means "nothing is curated for this
+model", not "this model has no known issues".
+
+**Fix.** Query a broader model name (a generation prefix matches, e.g. `Yaris` matches
+`Yaris II`), or add a new, cited JSON file under `data/model-insights/`. A record
+without a source URL and a date is rejected at load time and reported in `warnings`;
+the `otomoto://health` resource shows the record count and the number of rejected
+files.
+
 ## Cache seems stale
 
 - Search: 5 min, details: 15 min, statistics: 10 min (configurable).

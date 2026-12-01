@@ -1,0 +1,86 @@
+{
+  "schemaVersion": 1,
+  "records": [
+    {
+      "id": "toyota-yaris-ii-forum-prosty-silnik",
+      "make": "Toyota",
+      "model": "Yaris II",
+      "generation": "II",
+      "engine": "1.3 VVT-i 86 KM",
+      "years": { "from": 2005, "to": 2011 },
+      "category": "reliability",
+      "claim": "W wątku porównawczym aut miejskich do 10 tys. zł Yaris II 1.3 jest stawiany jako wzorzec prostego, taniej eksploatacji auta: łańcuch rozrządu, prosty silnik, dostępne części i dobra widoczność.",
+      "language": "pl",
+      "sourceType": "community",
+      "sourceUrl": "https://www.forumsamochodowe.pl/yaris-jazz-ignis-mazda-2-forfour-auto-do-10-tys-vt107383.htm",
+      "publisher": "ForumSamochodowe",
+      "accessedAt": "2026-11-27",
+      "confidence": "medium",
+      "inspectionPoints": [
+        "Nasłuchaj grzechotania łańcucha i kół faz na zimnym silniku.",
+        "Sprawdź historię wymian oleju i stan rozrządu."
+      ]
+    },
+    {
+      "id": "toyota-yaris-ii-forum-cena-okazja",
+      "make": "Toyota",
+      "model": "Yaris II",
+      "generation": "II",
+      "engine": "1.3 VVT-i 86 KM",
+      "years": { "from": 2005, "to": 2011 },
+      "category": "owner-sentiment",
+      "claim": "Użytkownicy ostrzegają, że egzemplarz z ogłoszenia za równe 10 tys. zł bywa mocno zużyty — w tym przedziale cenowym „okazja” często oznacza auto po przejściach.",
+      "language": "pl",
+      "sourceType": "community",
+      "sourceUrl": "https://www.forumsamochodowe.pl/yaris-jazz-ignis-mazda-2-forfour-auto-do-10-tys-vt107383.htm",
+      "publisher": "ForumSamochodowe",
+      "accessedAt": "2026-11-27",
+      "confidence": "medium",
+      "inspectionPoints": [
+        "Porównaj cenę z medianą rynku dla tej generacji.",
+        "Sprawdź historię serwisową i liczbę właścicieli."
+      ]
+    },
+    {
+      "id": "toyota-yaris-ii-oceny-skrzynia",
+      "make": "Toyota",
+      "model": "Yaris II",
+      "generation": "II",
+      "engine": "1.3 VVT-i 86 KM",
+      "years": { "from": 2005, "to": 2011 },
+      "category": "owner-sentiment",
+      "claim": "W ocenach właścicieli silnik i korozja są chwalone, a skrzynia biegów i przeniesienie napędu to najczęściej krytykowany obszar; średnia ocena 3,82 przy 66% „kupiłoby ponownie”.",
+      "language": "pl",
+      "sourceType": "community",
+      "sourceUrl": "https://www.autocentrum.pl/oceny/toyota/yaris/ii/hatchback-5d/silnik-benzynowy-1.3-i-vvt-i-86km-2005-2010/",
+      "publisher": "AutoCentrum",
+      "accessedAt": "2026-11-27",
+      "sampleSize": 127,
+      "confidence": "medium",
+      "inspectionPoints": [
+        "Jazda próbna na zimnym silniku i zmiana biegów pod obciążeniem.",
+        "Sprawdź, czy auto nie było autoem miejskim (sprzęgło, rozrząd)."
+      ]
+    },
+    {
+      "id": "toyota-yaris-ii-typowe-rdza",
+      "make": "Toyota",
+      "model": "Yaris II",
+      "generation": "II",
+      "engine": "1.3 VVT-i 86 KM",
+      "years": { "from": 2005, "to": 2011 },
+      "category": "typical-faults",
+      "claim": "Właściciele wskazują korozję progów, tylnych nadkoli, klapy bagażnika i mocowań zawieszenia jako miejsca wymagające oględzin przed zakupem.",
+      "language": "pl",
+      "sourceType": "community",
+      "sourceUrl": "https://www.forumsamochodowe.pl/yaris-jazz-ignis-mazda-2-forfour-auto-do-10-tys-vt107383.htm",
+      "publisher": "ForumSamochodowe",
+      "accessedAt": "2026-11-27",
+      "confidence": "medium",
+      "inspectionPoints": [
+        "Oględziny blacharskie progów, nadkoli i klapy na podnośniku.",
+        "Sprawdź mocowania zawieszenia i podłogę."
+      ]
+    }
+  ]
+}

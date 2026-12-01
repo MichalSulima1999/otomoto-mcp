@@ -29,6 +29,10 @@ The handler-generated structured error codes currently emitted are `INVALID_ARGU
 `SOURCE_BLOCKED`, `SOURCE_UNAVAILABLE`, `SOURCE_TIMEOUT`, `PARSE_FAILURE`,
 `LISTING_NOT_FOUND`, `CACHE_FAILURE`, `DATABASE_FAILURE`, and `INTERNAL`.
 
+A response larger than `OTOMOTO_MCP_MAX_RESPONSE_BYTES` (default 2 000 000 bytes) is
+replaced by a structured `INVALID_ARGUMENT` error that reports the actual and the
+allowed size. Responses are never truncated.
+
 `retryable` is advisory: it identifies a failure category for which another attempt may be
 appropriate, but it does not guarantee that a retry will succeed. It also does not promise
 that cached data will be returned. The server's bounded internal retry loop covers
@@ -253,3 +257,250 @@ Compute descriptive statistics for an observed sample.
 | `note`                        | Explicit statement that this is an observed sample, not the market |
 | `retrievedAt`                 | ISO timestamp                                                      |
 | `filters`                     | Filters Otomoto applied                                            |
+
+---
+
+## get_price_history
+
+Return the lifecycle this server observed for one listing.
+
+### Parameters
+
+| Name  | Type   | Notes                    |
+| ----- | ------ | ------------------------ |
+| `url` | string | Full Otomoto listing URL |
+
+### Result fields
+
+| Field          | Description                                                           |
+| -------------- | --------------------------------------------------------------------- |
+| `url`          | Canonical listing URL                                                 |
+| `known`        | `false` when this server has never observed the listing               |
+| `status`       | `active`, `removed` or `unknown`                                      |
+| `currentPrice` | Price from the last stored observation, when the source published one |
+| `currency`     | Currency of the last observed price                                   |
+| `firstSeenAt`  | Timestamp of the first observation (epoch ms)                         |
+| `lastSeenAt`   | Timestamp of the last observation (epoch ms)                          |
+| `priceChanges` | Number of observed price changes                                      |
+| `events`       | Ordered event list                                                    |
+| `note`         | Explicit statement about what the history does and does not cover     |
+
+Event kinds: `created`, `price_changed`, `details_changed`, `removed`, `relisted`.
+
+The history is a **server-side observation log**, not a source-side price archive:
+
+- event timestamps are the moments this server saw the listing, not Otomoto
+  publication times;
+- an unchanged listing between two observations is not proof that its price stayed
+  constant;
+- a listing that this server has never fetched is reported as `known: false` and
+  `status: unknown` — the absence of a page proves nothing about a listing that was
+  never observed;
+- events are append-only and are never rewritten by a newer observation.
+
+---
+
+## get_market_position
+
+Place one listing inside a cohort of comparable offers.
+
+### Parameters
+
+| Name           | Type    | Notes                    |
+| -------------- | ------- | ------------------------ |
+| `url`          | string  | Full Otomoto listing URL |
+| `forceRefresh` | boolean | Bypass the cache         |
+
+### Behaviour
+
+- The subject listing is read from the last stored observation, or from the source
+  when `forceRefresh` is set.
+- The cohort is built from the same source: make, model, year ± 1, an upper mileage
+  bound (130 % of the subject mileage, because Otomoto publishes no lower mileage
+  bound), fuel type, gearbox, body type and drivetrain.
+- The subject listing is not part of the cohort sample. When the source returns the
+  subject inside the cohort results, it is removed from the sample and the response
+  says so in `warnings`.
+- A missing source field widens or disables the cohort and is listed in
+  `cohort.missingFields`; no field is invented.
+
+### Result fields
+
+| Field                        | Description                                                       |
+| ---------------------------- | ----------------------------------------------------------------- |
+| `listing`                    | The subject listing and where the data came from                  |
+| `cohort.definition`          | Human-readable cohort definition                                  |
+| `cohort.appliedFilters`      | Filters the source confirmed                                      |
+| `cohort.sampleSize`          | Comparable offers observed                                        |
+| `cohort.pricedSampleSize`    | Comparable offers that publish a price                            |
+| `cohort.sourceTotalCount`    | Total matches reported by the source                              |
+| `cohort.sourceRequests`      | Source pages fetched to build the cohort                          |
+| `cohort.missingFields`       | Fields the listing did not expose                                 |
+| `price.percentile`           | Share of the cohort priced at or below this listing               |
+| `price.median/q1/q3/min/max` | Price distribution of the observed cohort                         |
+| `price.rating`               | `below_market`, `market`, `above_market` or `unknown`             |
+| `confidence`                 | `low` below 10 priced offers, `medium` below 30, otherwise `high` |
+| `warnings`                   | Sample-size and data-availability caveats                         |
+
+The result describes the observed sample only. It is not a market-wide valuation.
+
+---
+
+## enrich_offers
+
+Resolve a shortlist of offers in one call.
+
+### Parameters
+
+| Name           | Type     | Notes                     |
+| -------------- | -------- | ------------------------- |
+| `urls`         | string[] | 2–10 Otomoto listing URLs |
+| `forceRefresh` | boolean  | Bypass the cache          |
+
+### Result fields
+
+| Field                  | Description                                            |
+| ---------------------- | ------------------------------------------------------ |
+| `results`              | One entry per URL, in input order                      |
+| `results[].ok`         | `true` for an enriched listing, `false` for a failure  |
+| `results[].listing`    | Full `CarListing` (same fields as `get_offer_details`) |
+| `results[].code`       | Structured error code for a failed URL                 |
+| `results[].httpStatus` | Source HTTP status, when the failure carries one       |
+| `succeeded` / `failed` | Count of resolved and failed URLs                      |
+| `budget`               | `maxUrls`, `requested` and `detailRequests`            |
+| `warnings`             | Non-fatal notes                                        |
+
+One failing URL never fails the whole batch: it returns a structured error for that
+URL and the remaining listings are still complete. Each URL costs at most one detail
+request; the batch shares the standard rate limiter and retry policy.
+`budget.detailRequests` counts the source requests that were actually attempted, so a
+URL that was rejected locally (for example a non-Otomoto URL) does not consume the
+budget. Every result reports the canonical listing URL.
+
+---
+
+## get_model_insights
+
+Return dated, cited knowledge about a make/model from the curated, offline corpus.
+
+### Parameters
+
+| Name         | Type   | Notes                                                     |
+| ------------ | ------ | --------------------------------------------------------- |
+| `make`       | string | Required                                                  |
+| `model`      | string | Required; a generation prefix also matches (e.g. `Yaris`) |
+| `generation` | string | Optional; narrows the result to one generation            |
+| `engine`     | string | Optional; narrows the result to one engine                |
+
+### Result fields
+
+| Field      | Description                                            |
+| ---------- | ------------------------------------------------------ |
+| `matched`  | Number of matching records                             |
+| `insights` | Matching records with their claim, citation and dates  |
+| `sources`  | Distinct sources behind the matched records            |
+| `coverage` | Number of records per category                         |
+| `note`     | Explicit statement that community entries are opinions |
+| `warnings` | Knowledge files that were rejected at load time        |
+
+Record fields: `id`, `make`, `model`, `generation`, `engine`, `years`, `category`
+(`reliability`, `typical-faults`, `running-costs`, `owner-sentiment`), `claim`,
+`language`, `sourceType` (`official`, `technical`, `community`), `sourceUrl`,
+`publisher`, `publishedAt`, `accessedAt`, `sampleSize`, `confidence` and
+`inspectionPoints`.
+
+The corpus lives in `data/model-insights/*.json` and is reviewed by hand. The server
+never scrapes forums or articles at runtime, never copies full articles into the
+repository and never produces a reliability score. A record without a source URL and
+a date is rejected at load time, and a rejected file is reported in `warnings`
+instead of silently disappearing.
+
+Matching is forgiving about case and diacritics, and a model query matches a longer
+model name (`Yaris` matches `Yaris II`). A `generation` or `engine` filter only
+returns records that declare that generation or engine.
+
+---
+
+## recommend_cars
+
+Return a shortlist of offers with transparent, recomputable reasons.
+
+### Parameters
+
+| Name           | Type    | Notes                                                             |
+| -------------- | ------- | ----------------------------------------------------------------- |
+| `filters`      | object  | Search filters; the same fields as `search_offers` without paging |
+| `preferences`  | object  | Buyer constraints and ranking preferences                         |
+| `forceRefresh` | boolean | Bypass the cache                                                  |
+
+`preferences` fields:
+
+| Field               | Notes                                                        |
+| ------------------- | ------------------------------------------------------------ |
+| `maxPrice`          | Hard budget; also sent to the source as a price filter       |
+| `minYear`           | Minimum production year                                      |
+| `maxMileage`        | Maximum mileage                                              |
+| `preferredMakes`    | Accepted makes                                               |
+| `preferredModels`   | Accepted models                                              |
+| `requiredEquipment` | Equipment terms matched against the published equipment list |
+| `sellerType`        | `private` or `professional`                                  |
+| `limit`             | Shortlist size, 1–10 (default 5)                             |
+| `enrich`            | Fetch detail pages for the shortlist (default `true`)        |
+| `weights`           | Optional per-criterion weight overrides (non-negative)         |
+
+### Result fields
+
+| Field                                   | Description                                                 |
+| --------------------------------------- | ----------------------------------------------------------- |
+| `recommendations`                       | Ranked shortlist                                            |
+| `recommendations[].score.total`         | Weighted total of the applicable criteria, or `null`        |
+| `recommendations[].score.criteria`      | One entry per criterion with `weight`, `score` and `detail` |
+| `recommendations[].reasons`             | Human-readable reasons derived from the evaluated criteria  |
+| `recommendations[].risks`               | Cited, dated model-level insights                           |
+| `recommendations[].inspectionChecklist` | Pre-purchase checks                                         |
+| `cohort`                                | The observed sample the price criterion is based on         |
+| `preferences`                           | The preferences as applied                                  |
+| `weights`                               | The weights as applied                                      |
+| `skipped`                               | How many offers were dropped and why                        |
+| `budget`                                | `searchRequests`, `detailRequests` and `maxDetailRequests`  |
+
+Criteria: `price` (percentile inside the observed cohort), `year`, `mileage`,
+`equipment`, `seller` and `documentation` (VIN, registration, service history,
+accident information and photos).
+
+Rules:
+
+- every criterion reports its own value, weight and source, and the applied weights
+  are echoed back, so the ranking can be recomputed by the caller;
+- a criterion that the source data cannot support has `score: null` and is excluded
+  from the weighted total — it is never scored as zero and never guessed;
+- `enrich: false` skips the detail pages, so `equipment` and `documentation` stay
+  `null` and the response says so;
+- the price cohort is the observed market sample, so it contains the evaluated offer
+  itself; the reported percentile is therefore the share of the sample priced at or
+  below that offer;
+- a weight override that is negative or not a finite number is rejected, the default
+  weight is kept and the response lists the rejected override in `warnings`;
+- an offer that does not publish the field a preference refers to (for example the
+  make) is kept, and the offer's own `warnings` state that the preference could not
+  be verified;
+- model risks come from the curated corpus and describe a generation, never the
+  condition of one listing;
+- the tool never states that a car is safe, problem-free or the best option.
+
+---
+
+## Health resource
+
+`otomoto://health` returns a JSON snapshot of the server state:
+
+| Field                        | Description                                              |
+| ---------------------------- | -------------------------------------------------------- |
+| `status`                     | `ok`                                                     |
+| `server`                     | Server name and version                                  |
+| `source`                     | Configured source base URL                               |
+| `database.listings`          | Number of listings stored                                |
+| `database.lastObservationAt` | Last successful observation (ISO)                        |
+| `cache.entries`              | Number of cache entries                                  |
+| `knowledge`                  | Knowledge corpus directory, record count and load errors |
+| `limits`                     | Configured timeouts, rate limits and cache TTLs          |

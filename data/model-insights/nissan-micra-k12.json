@@ -1,0 +1,64 @@
+{
+  "schemaVersion": 1,
+  "records": [
+    {
+      "id": "nissan-micra-k12-forum-niezniszczalne",
+      "make": "Nissan",
+      "model": "Micra K12",
+      "generation": "K12",
+      "engine": "1.2 80 KM",
+      "years": { "from": 2003, "to": 2010 },
+      "category": "reliability",
+      "claim": "Na Autokąciku Micra K12 jest nazywana „autem niezniszczalnym”: łańcuch, egzemplarze po 250 tys. km na LPG, tani swap silnika (ok. 1 400 zł).",
+      "language": "pl",
+      "sourceType": "community",
+      "sourceUrl": "https://forum.autokacik.pl/topic/312639-nissan-micra-k12-12-80km/",
+      "publisher": "Autokącik",
+      "accessedAt": "2026-11-27",
+      "confidence": "medium",
+      "inspectionPoints": [
+        "Sprawdź elektryczne wspomaganie kierownicy i rozrusznik w wersjach przed liftingiem.",
+        "Jeśli silnik był swapowany — sprawdź dokumentację i stan po montażu."
+      ]
+    },
+    {
+      "id": "nissan-micra-k12-typowe-rdza",
+      "make": "Nissan",
+      "model": "Micra K12",
+      "generation": "K12",
+      "engine": "1.2 80 KM",
+      "years": { "from": 2003, "to": 2010 },
+      "category": "typical-faults",
+      "claim": "Właściciele wskazują rdzę nadkoli i progów (mniejszą niż w Mazdzie 2), hałas wnętrza oraz zużycie zawieszenia; radzą unikać aut po szkole jazdy — zużyte sprzęgło, skrzynia i zawieszenie.",
+      "language": "pl",
+      "sourceType": "community",
+      "sourceUrl": "https://forum.autokacik.pl/topic/312639-nissan-micra-k12-12-80km/",
+      "publisher": "Autokącik",
+      "accessedAt": "2026-11-27",
+      "confidence": "medium",
+      "inspectionPoints": [
+        "Oględziny nadkoli i progów.",
+        "Sprawdź sprzęgło, skrzynię i zawieszenie.",
+        "Nasłuchaj hałasu wnętrza."
+      ]
+    },
+    {
+      "id": "nissan-micra-iii-oceny",
+      "make": "Nissan",
+      "model": "Micra III",
+      "generation": "III",
+      "engine": "1.2 80 KM",
+      "years": { "from": 2003, "to": 2010 },
+      "category": "owner-sentiment",
+      "claim": "Micra III 1.2 80 KM ma 11 ocen, średnią 4,36 i 91% „kupiłoby ponownie” — mała próbka, ale bardzo dobra.",
+      "language": "pl",
+      "sourceType": "community",
+      "sourceUrl": "https://www.autocentrum.pl/oceny/nissan/micra/iii/hatchback-3d/silnik-benzynowy-1.2-i-16v-80km-2003-2010/",
+      "publisher": "AutoCentrum",
+      "accessedAt": "2026-11-27",
+      "sampleSize": 11,
+      "confidence": "low",
+      "inspectionPoints": []
+    }
+  ]
+}

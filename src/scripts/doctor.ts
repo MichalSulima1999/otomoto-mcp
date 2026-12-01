@@ -10,7 +10,11 @@ import { Logger } from "../utils/logger.js";
 import { type Database } from "../storage/database.js";
 import { OtomotoHttpClient } from "../otomoto/client.js";
 import { UrlBuilder } from "../otomoto/url-builder.js";
-import { buildServer, createContext } from "../mcp/register-tools.js";
+import {
+  buildServer,
+  createContext,
+  TOOL_NAMES,
+} from "../mcp/register-tools.js";
 
 interface Check {
   name: string;
@@ -51,7 +55,7 @@ async function main(): Promise<void> {
     checks.push({
       name: "MCP server",
       ok: !!server,
-      detail: "server constructed with 5 tools registered",
+      detail: `server constructed with ${TOOL_NAMES.length} tools registered (${TOOL_NAMES.join(", ")})`,
     });
   } catch (error) {
     checks.push({

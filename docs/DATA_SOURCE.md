@@ -401,3 +401,34 @@ data is not embedded in error payloads and a stale-cache fallback is not guarant
 - Listing content remains the property of its authors; the server stores only what is needed
   to answer user queries locally.
 - Otomoto's own terms apply to any use of the data.
+
+## 8. Secondary source: the curated model-insight corpus
+
+The listing source above is the only source the server reads at runtime. Model opinions
+(forums, owner ratings, technical references) live in a **separate, curated corpus**
+under `data/model-insights/*.json` and are served by `get_model_insights` and used by
+`recommend_cars`.
+
+Rules for this corpus:
+
+- **Offline and version-controlled.** The server never scrapes a forum or an article.
+  A record is added by hand, reviewed and committed; the build reads the files.
+- **One claim, one source.** Every record points at a single URL and names its
+  publisher. Records without a source URL and a date are rejected at load time, and a
+  rejected file is reported in the tool warnings instead of disappearing silently.
+- **Dated.** `accessedAt` is always present (when the repository verified the source);
+  `publishedAt` is added when the source exposes a publication date. `sampleSize` is
+  recorded when the source reports one.
+- **Opinion is labelled.** `sourceType` distinguishes `official`, `technical` and
+  `community`. Community records are owner or forum opinions about a generation; they
+  are never presented as verified facts and never as a statement about the condition
+  of one specific listing.
+- **No score.** The corpus never produces a single reliability rating, a ranking of
+  models or a sentiment number.
+- **Short excerpts only.** The repository stores a claim, its citation and concrete
+  inspection points — never a copy of a full article or thread.
+
+The corpus currently covers the models researched in
+[`FORUM_RESEARCH_5_10K.md`](./FORUM_RESEARCH_5_10K.md) (segment B and compact cars in
+the 5 000–10 000 PLN budget). Adding a model means adding one JSON file per model and
+running the offline test suite; no code change is required.

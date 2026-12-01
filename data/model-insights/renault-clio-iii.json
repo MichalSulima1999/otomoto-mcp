@@ -1,0 +1,63 @@
+{
+  "schemaVersion": 1,
+  "records": [
+    {
+      "id": "renault-clio-iii-forum-1-2",
+      "make": "Renault",
+      "model": "Clio III",
+      "generation": "III",
+      "engine": "1.2 16V 75 KM",
+      "years": { "from": 2005, "to": 2012 },
+      "category": "owner-sentiment",
+      "claim": "Właściciele Clio III 1.2 16V 75 KM chwalą je w mieście, ale na trasie narzekają na brak mocy i hałas; 1.6 16V jest wskazywany jako sprawdzona, trwalsza wersja.",
+      "language": "pl",
+      "sourceType": "community",
+      "sourceUrl": "https://klubclio.pl/viewtopic.php?t=12181",
+      "publisher": "KlubClio",
+      "accessedAt": "2026-11-27",
+      "confidence": "medium",
+      "inspectionPoints": [
+        "Przy wersji 1.2 nie planuj częstych tras z pełnym obciążeniem.",
+        "Sprawdź zawieszenie przednie, sprzęgło i cieknące uszczelniacze."
+      ]
+    },
+    {
+      "id": "renault-clio-iii-typowe-elektronika",
+      "make": "Renault",
+      "model": "Clio III",
+      "generation": "III",
+      "engine": "1.2/1.6 16V",
+      "years": { "from": 2005, "to": 2012 },
+      "category": "typical-faults",
+      "claim": "Właściciele wskazują jako typowe słabe punkty: elektrykę i elektronikę (czujniki, moduł komfortu, centralny zamek), zawieszenie przednie, sprzęgło, cieknące uszczelniacze oraz rdzę progów i tylnej klapy.",
+      "language": "pl",
+      "sourceType": "community",
+      "sourceUrl": "https://klubclio.pl/viewtopic.php?t=12181",
+      "publisher": "KlubClio",
+      "accessedAt": "2026-11-27",
+      "confidence": "medium",
+      "inspectionPoints": [
+        "Sprawdź czujniki, moduł komfortu i centralny zamek.",
+        "Oględziny progów i tylnej klapy."
+      ]
+    },
+    {
+      "id": "renault-clio-iii-oceny",
+      "make": "Renault",
+      "model": "Clio III",
+      "generation": "III",
+      "engine": "1.2 75 KM",
+      "years": { "from": 2005, "to": 2012 },
+      "category": "owner-sentiment",
+      "claim": "Wersja 1.2 75 KM ma 22 oceny, średnią 4,32 i 86% „kupiłoby ponownie”; silnik oceniany najwyżej (4,55), skrzynia najniżej (3,95).",
+      "language": "pl",
+      "sourceType": "community",
+      "sourceUrl": "https://www.autocentrum.pl/oceny/renault/clio/iii/hatchback-5d/silnik-benzynowy-1.2-16v-75km-2005-2012/",
+      "publisher": "AutoCentrum",
+      "accessedAt": "2026-11-27",
+      "sampleSize": 22,
+      "confidence": "medium",
+      "inspectionPoints": []
+    }
+  ]
+}

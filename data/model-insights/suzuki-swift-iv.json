@@ -1,0 +1,83 @@
+{
+  "schemaVersion": 1,
+  "records": [
+    {
+      "id": "suzuki-swift-iv-forum-mechanika",
+      "make": "Suzuki",
+      "model": "Swift IV",
+      "generation": "IV",
+      "engine": "1.3 92 KM",
+      "years": { "from": 2004, "to": 2010 },
+      "category": "reliability",
+      "claim": "Swift jest chwalony za trwałą mechanikę, ale krytykowany za wnętrze i komfort — „mechanicznie mocny, ale wyeksploatowane wnętrze” to powtarzający się motyw w porównaniach aut do 10 tys. zł.",
+      "language": "pl",
+      "sourceType": "community",
+      "sourceUrl": "https://www.forumsamochodowe.pl/yaris-jazz-ignis-mazda-2-forfour-auto-do-10-tys-vt107383.htm",
+      "publisher": "ForumSamochodowe",
+      "accessedAt": "2026-11-27",
+      "confidence": "medium",
+      "inspectionPoints": [
+        "Sprawdź stan wnętrza i zużycie tapicerki.",
+        "Silnik jest prosty i tany w naprawach — sprawdź brak dymienia z oleju."
+      ]
+    },
+    {
+      "id": "suzuki-swift-iv-forum-spalanie-zawieszenie",
+      "make": "Suzuki",
+      "model": "Swift IV",
+      "generation": "IV",
+      "engine": "1.3 92 KM",
+      "years": { "from": 2004, "to": 2010 },
+      "category": "running-costs",
+      "claim": "Właściciele 1.3 zwracają uwagę, że silnik lubi obroty, w mieście potrafi spalić ok. 8 l/100 km, a zawieszenie jest mniej stabilne przy wyższych prędkościach.",
+      "language": "pl",
+      "sourceType": "community",
+      "sourceUrl": "https://forum.autokacik.pl/topic/163885-suzuki-swift-13-92km-opinie-potrzebne/",
+      "publisher": "Autokącik",
+      "accessedAt": "2026-11-27",
+      "confidence": "low",
+      "inspectionPoints": [
+        "Sprawdź amortyzatory i łączniki stabilizatora.",
+        "Oblicz realne spalanie podczas jazdy próbnej."
+      ]
+    },
+    {
+      "id": "suzuki-swift-iv-typowe-rdza",
+      "make": "Suzuki",
+      "model": "Swift IV",
+      "generation": "IV",
+      "engine": "1.3 92 KM",
+      "years": { "from": 2004, "to": 2010 },
+      "category": "typical-faults",
+      "claim": "Właściciele wskazują rdzę nadkoli i progów, zużyte wnętrze, hałas zawieszenia jako typowe słabe punkty tej generacji.",
+      "language": "pl",
+      "sourceType": "community",
+      "sourceUrl": "https://www.forumsamochodowe.pl/yaris-jazz-ignis-mazda-2-forfour-auto-do-10-tys-vt107383.htm",
+      "publisher": "ForumSamochodowe",
+      "accessedAt": "2026-11-27",
+      "confidence": "medium",
+      "inspectionPoints": [
+        "Oględziny nadkoli i progów.",
+        "Nasłuchaj stukania zawieszenia i hałasu w kabinie."
+      ]
+    },
+    {
+      "id": "suzuki-swift-iv-oceny",
+      "make": "Suzuki",
+      "model": "Swift IV",
+      "generation": "IV",
+      "engine": "1.3 92 KM",
+      "years": { "from": 2004, "to": 2010 },
+      "category": "owner-sentiment",
+      "claim": "W ocenach właścicieli Swift IV 1.3 ma 154 oceny i średnią 4,29 przy 74% „kupiłoby ponownie”; najwyżej oceniane są układ jezdny i karoseria, najniżej koszty utrzymania i wyciszenie.",
+      "language": "pl",
+      "sourceType": "community",
+      "sourceUrl": "https://www.autocentrum.pl/oceny/suzuki/swift/iv/hatchback-5d/silnik-benzynowy-1.3-92km-2004-2010/",
+      "publisher": "AutoCentrum",
+      "accessedAt": "2026-11-27",
+      "sampleSize": 154,
+      "confidence": "high",
+      "inspectionPoints": []
+    }
+  ]
+}

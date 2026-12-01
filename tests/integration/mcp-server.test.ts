@@ -20,7 +20,7 @@ function makeContext(): ReturnType<typeof createContext> & { dir: string } {
 }
 
 describe("MCP server", () => {
-  it("exposes exactly the five required tools", async () => {
+  it("exposes exactly the expected tools", async () => {
     const ctx = makeContext();
     try {
       const server = buildServer(ctx);
@@ -36,9 +36,14 @@ describe("MCP server", () => {
       const names = tools.map((t) => t.name).sort();
       expect(names).toEqual([
         "compare_offers",
+        "enrich_offers",
         "get_listing_stats",
+        "get_market_position",
+        "get_model_insights",
         "get_offer_details",
+        "get_price_history",
         "get_search_url",
+        "recommend_cars",
         "search_offers",
       ]);
 
@@ -49,7 +54,50 @@ describe("MCP server", () => {
           `${tool.name} has an input schema`,
         ).toBeTruthy();
         expect(tool.inputSchema.type).toBe("object");
+        expect(
+          tool.annotations?.readOnlyHint,
+          `${tool.name} is annotated read-only`,
+        ).toBe(true);
       }
+
+      await client.close();
+    } finally {
+      ctx.db.close();
+      rmSync(ctx.dir, { recursive: true, force: true });
+    }
+  });
+
+  it("exposes the health resource", async () => {
+    const ctx = makeContext();
+    try {
+      const server = buildServer(ctx);
+      const [clientTransport, serverTransport] =
+        InMemoryTransport.createLinkedPair();
+      const client = new Client({ name: "test", version: "1.0.0" });
+      await Promise.all([
+        client.connect(clientTransport),
+        server.connect(serverTransport),
+      ]);
+
+      const { resources } = await client.listResources();
+      expect(resources.map((resource) => resource.uri)).toContain(
+        "otomoto://health",
+      );
+
+      const health = await client.readResource({ uri: "otomoto://health" });
+      const payload = JSON.parse(
+        (health.contents[0] as { text: string }).text,
+      ) as {
+        status: string;
+        server: { version: string };
+        knowledge: { records: number; loadErrors: number };
+        limits: { timeoutMs: number };
+      };
+      expect(payload.status).toBe("ok");
+      expect(payload.server.version).toBe("1.0.0");
+      expect(payload.knowledge.records).toBeGreaterThan(0);
+      expect(payload.knowledge.loadErrors).toBe(0);
+      expect(payload.limits.timeoutMs).toBeGreaterThan(0);
 
       await client.close();
     } finally {

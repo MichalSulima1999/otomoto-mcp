@@ -87,9 +87,14 @@ try {
   const names = tools.result.tools.map((t) => t.name).sort();
   const expectedNames = [
     "compare_offers",
+    "enrich_offers",
     "get_listing_stats",
+    "get_market_position",
+    "get_model_insights",
     "get_offer_details",
+    "get_price_history",
     "get_search_url",
+    "recommend_cars",
     "search_offers",
   ];
   assert(
@@ -97,6 +102,61 @@ try {
     `unexpected tool catalog: ${names.join(", ")}`,
   );
   console.log("tools:", names.join(", "));
+
+  const resources = await send("resources/list", {});
+  const resourceUris = (resources.result.resources ?? []).map(
+    (resource) => resource.uri,
+  );
+  assert(
+    resourceUris.includes("otomoto://health"),
+    `health resource is missing: ${resourceUris.join(", ")}`,
+  );
+  console.log("resources:", resourceUris.join(", "));
+
+  const health = await send("resources/read", { uri: "otomoto://health" });
+  const healthPayload = JSON.parse(health.result.contents[0].text);
+  assert(healthPayload.status === "ok", "health resource is not ok");
+  assert(
+    healthPayload.knowledge.records > 0,
+    "the curated knowledge base is empty",
+  );
+  console.log("health:", JSON.stringify(healthPayload.knowledge));
+
+  const insights = await send("tools/call", {
+    name: "get_model_insights",
+    arguments: { make: "Toyota", model: "Yaris II" },
+  });
+  assert(
+    insights.result?.isError !== true,
+    "get_model_insights returned an error",
+  );
+  const insightStructured = insights.result?.structuredContent;
+  assert(
+    insightStructured?.ok === true,
+    "get_model_insights did not return ok=true",
+  );
+  assert(
+    insightStructured?.matched > 0,
+    "get_model_insights returned no curated insight",
+  );
+  console.log("model insights matched:", insightStructured.matched);
+
+  const history = await send("tools/call", {
+    name: "get_price_history",
+    arguments: {
+      url: "https://www.otomoto.pl/osobowe/oferta/toyota-corolla-IDSMOKE.html",
+    },
+  });
+  assert(
+    history.result?.isError !== true,
+    "get_price_history returned an error",
+  );
+  const historyStructured = history.result?.structuredContent;
+  assert(
+    historyStructured?.ok === true && historyStructured?.known === false,
+    "get_price_history did not report an unobserved listing",
+  );
+  console.log("price history status:", historyStructured.status);
 
   const urlResult = await send("tools/call", {
     name: "get_search_url",

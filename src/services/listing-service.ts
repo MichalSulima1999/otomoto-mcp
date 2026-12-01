@@ -67,6 +67,9 @@ export class ListingService {
       response.status === 410 ||
       response.status === 520
     ) {
+      // The source no longer serves this page. Record the removal only for
+      // listings this server has seen before; an unknown URL proves nothing.
+      this.listings.markRemoved(canonical, Date.now());
       throw new ListingNotFoundError(canonical, {
         httpStatus: response.status,
         retryable: false,

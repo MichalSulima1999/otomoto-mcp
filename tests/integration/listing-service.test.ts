@@ -53,6 +53,37 @@ describe("ListingService", () => {
     },
   );
 
+  it("records a removal when the source stops serving a known listing", async () => {
+    const route: FakeRoute = { match: "/oferta/", body: detailFixture() };
+    h = createHarness([route]);
+
+    await h.details.getDetails(url);
+    route.status = 520;
+    route.body = "";
+
+    await expect(h.details.getDetails(url, true)).rejects.toBeInstanceOf(
+      ListingNotFoundError,
+    );
+
+    const history = h.history.getHistory(url);
+    expect(history.status).toBe("removed");
+    expect(history.events.map((event) => event.kind)).toEqual([
+      "created",
+      "removed",
+    ]);
+  });
+
+  it("reports an unknown listing as not observed by this server", () => {
+    h = createHarness([]);
+
+    const history = h.history.getHistory(url);
+
+    expect(history.known).toBe(false);
+    expect(history.status).toBe("unknown");
+    expect(history.events).toEqual([]);
+    expect(history.note).toContain("only what this server observed");
+  });
+
   it("caches details and reports age", async () => {
     h = createHarness([{ match: "/oferta/", body: detailFixture() }]);
     await h.details.getDetails(url);

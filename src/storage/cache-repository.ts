@@ -92,6 +92,14 @@ export class CacheRepository {
     return Number(result.changes ?? 0);
   }
 
+  /** Number of cache entries currently stored, including expired ones. */
+  count(): number {
+    const row = this.db
+      .prepare("SELECT COUNT(*) AS c FROM cache_entries")
+      .get() as { c: number };
+    return row.c;
+  }
+
   purgeExpired(now = Date.now()): number {
     const result = this.db
       .prepare("DELETE FROM cache_entries WHERE expires_at <= ?")

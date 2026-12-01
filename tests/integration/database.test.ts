@@ -154,7 +154,7 @@ describe("Database", () => {
     const row = db
       .prepare("SELECT COUNT(*) AS c FROM schema_migrations")
       .get() as { c: number };
-    expect(row.c).toBe(3);
+    expect(row.c).toBe(4);
     db.close();
   });
 
@@ -563,6 +563,85 @@ describe("ListingsRepository", () => {
     expect(stored?.payload.generation).toBeUndefined();
     expect(stored?.payload.damaged).toBeUndefined();
     expect(stored?.payload.noAccident).toBeUndefined();
+    db.close();
+  });
+
+  it("records listing lifecycle events", () => {
+    const { db } = makeDb();
+    const repo = new ListingsRepository(db);
+    const url = listing().url;
+
+    repo.upsert(listing({ price: 10_000 }), 1_000);
+    repo.upsert(listing({ price: 12_000 }), 2_000);
+    repo.upsert(listing({ price: 12_000, description: "Updated" }), 3_000);
+    expect(repo.markRemoved(url, 4_000)).toBe(true);
+    repo.upsert(listing({ price: 12_000, description: "Updated" }), 5_000);
+
+    const history = repo.history(url);
+    expect(history.known).toBe(true);
+    expect(history.status).toBe("active");
+    expect(history.events.map((event) => event.kind)).toEqual([
+      "created",
+      "price_changed",
+      "details_changed",
+      "removed",
+      "relisted",
+    ]);
+    expect(history.events[1]?.fromPrice).toBe(10_000);
+    expect(history.events[1]?.toPrice).toBe(12_000);
+    expect(history.events[2]?.changedFields).toContain("description");
+    expect(history.currentPrice).toBe(12_000);
+    db.close();
+  });
+
+  it("records a price change and a detail change in the same observation", () => {
+    const { db } = makeDb();
+    const repo = new ListingsRepository(db);
+    const url = listing().url;
+
+    repo.upsert(listing({ price: 10_000 }), 1_000);
+    repo.upsert(listing({ price: 12_000, description: "Updated" }), 2_000);
+
+    const history = repo.history(url);
+    expect(history.events.map((event) => event.kind)).toEqual([
+      "created",
+      "price_changed",
+      "details_changed",
+    ]);
+    // The price has its own event, so the detail event lists the other fields.
+    expect(history.events[2]?.changedFields).toEqual(["description"]);
+    db.close();
+  });
+
+  it("keeps a removal as the last lifecycle state until the listing returns", () => {
+    const { db } = makeDb();
+    const repo = new ListingsRepository(db);
+    const url = listing().url;
+
+    repo.upsert(listing(), 1_000);
+    expect(repo.markRemoved(url, 2_000)).toBe(true);
+    expect(repo.markRemoved(url, 3_000)).toBe(false);
+
+    const history = repo.history(url);
+    expect(history.status).toBe("removed");
+    expect(history.events.map((event) => event.kind)).toEqual([
+      "created",
+      "removed",
+    ]);
+    db.close();
+  });
+
+  it("ignores removal signals for listings it has never observed", () => {
+    const { db } = makeDb();
+    const repo = new ListingsRepository(db);
+    const url = "https://www.otomoto.pl/osobowe/oferta/unknown-IDNONE.html";
+
+    expect(repo.markRemoved(url, 1_000)).toBe(false);
+
+    const history = repo.history(url);
+    expect(history.known).toBe(false);
+    expect(history.status).toBe("unknown");
+    expect(history.events).toEqual([]);
     db.close();
   });
 
