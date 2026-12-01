@@ -217,10 +217,13 @@ export class RecommendationService {
             listing.url,
             forceRefresh,
           );
-          detailRequests += 1;
+          // The budget counts source requests, so a listing served from the
+          // local cache is not charged to it.
+          if (!details.cached) detailRequests += 1;
           listing = details.listing;
           listingWarnings.push(...details.warnings);
         } catch (error) {
+          // A failed lookup always attempted a source request.
           detailRequests += 1;
           listingWarnings.push(
             `Details could not be retrieved: ${error instanceof Error ? error.message : String(error)}`,
@@ -679,7 +682,12 @@ function unverifiedPreferenceWarnings(
   return warnings;
 }
 
-/** 1 for the cheapest offer in the cohort, 0 for the most expensive. */
+/**
+ * One minus the share of the cohort priced at or below this offer: the most
+ * expensive offer scores 0, the cheapest one scores highest. The value is
+ * reported as a percentile next to the criterion, so the caller can recompute
+ * it from the cohort prices.
+ */
 function priceScore(price: number, cohortPrices: number[]): number {
   if (cohortPrices.length === 0) return 0;
   const atOrBelow =

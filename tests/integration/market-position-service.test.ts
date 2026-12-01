@@ -135,4 +135,26 @@ describe("MarketPositionService", () => {
     expect(second.retrievedAt).toBeTruthy();
     expect(h.requests.length).toBe(requests);
   });
+
+  it("replaces the cached result after a forced refresh", async () => {
+    h = createHarness([
+      { match: "/oferta/", body: detailFixture() },
+      { match: "/osobowe", body: sourcePageFixture(1, 64, 32) },
+    ]);
+    h.listings.upsert(subjectListing(), 1_000);
+
+    const first = await h.marketPosition.compute(subjectUrl);
+    expect(first.listing.source).toBe("stored_observation");
+
+    const fresh = await h.marketPosition.compute(subjectUrl, true);
+    expect(fresh.listing.source).toBe("live_detail");
+
+    const requestsAfterRefresh = h.requests.length;
+    const afterRefresh = await h.marketPosition.compute(subjectUrl);
+
+    // The forced computation replaced the cached entry, so the next call
+    // serves it instead of the older stored observation.
+    expect(afterRefresh.listing.source).toBe("live_detail");
+    expect(h.requests.length).toBe(requestsAfterRefresh);
+  });
 });

@@ -80,6 +80,23 @@ npm run verify        # check + build + STDIO smoke test
 The test suite is **deterministic and offline**: all HTTP is intercepted by a fake
 `fetch`, and fixtures live under `tests/fixtures/`.
 
+### Live workflow test
+
+`npm run smoke:live:workflow` drives a complete buyer workflow against the real
+Otomoto site over the real MCP protocol — search → details → market position →
+model insights → recommendations → batch enrichment → comparison → price history.
+It spawns a fresh `dist/index.js`, so it always exercises the current build (a
+long-lived MCP client keeps serving the code it started with).
+
+```powershell
+npm run build
+npm run smoke:live:workflow -- --city Lublin --radius 100 --max-price 30000 --limit 5
+```
+
+The script is opt-in and never runs in CI. It honours the server's own rate
+limiter and retry policy, writes its SQLite state to `.tmp-live/`, prints a
+human-readable trace on stderr and a JSON summary on stdout.
+
 ---
 
 ## Windows setup
@@ -345,7 +362,7 @@ Invalid or out-of-range values fall back to the default with a warning on stderr
 npm test
 ```
 
-23 suites, 260 tests covering:
+23 suites, 265 tests covering:
 
 - URL builder (path/query mapping, sorting, post-filters, URL validation)
 - Normalisers (Polish number formats, mileage, capacity, power, price, entities)

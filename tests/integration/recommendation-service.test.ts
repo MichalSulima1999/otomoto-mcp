@@ -169,6 +169,29 @@ describe("RecommendationService", () => {
     );
   });
 
+  it("does not charge a shortlist served from the cache to the budget", async () => {
+    h = createHarness([
+      { match: "/oferta/", body: detailYarisFixture() },
+      { match: "/osobowe", body: sourcePageFixture(1, 64, 32) },
+    ]);
+
+    const first = await h.recommendations.recommend(
+      { make: "Toyota", model: "Corolla" },
+      { limit: 2 },
+    );
+    expect(first.budget.detailRequests).toBe(2);
+
+    const second = await h.recommendations.recommend(
+      { make: "Toyota", model: "Corolla" },
+      { limit: 2 },
+    );
+
+    // The second call reuses the cached search and the cached details, so no
+    // source request was needed.
+    expect(second.budget.detailRequests).toBe(0);
+    expect(second.recommendations.length).toBeGreaterThan(0);
+  });
+
   it("never states that a car is safe or problem-free", async () => {
     h = createHarness([
       { match: "/oferta/", body: detailYarisFixture() },

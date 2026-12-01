@@ -85,8 +85,14 @@ export class ListingService {
     });
 
     if (changedFields.length > 0) {
+      // A search teaser publishes fewer fields than a detail page, so the
+      // first detail read of a teaser-observed listing always differs. That
+      // is a richer observation, not a seller-side change, and the warning
+      // must not suggest otherwise.
       warnings.push(
-        `Listing changed since last retrieval: ${changedFields.join(", ")}.`,
+        previous?.provenance === "search"
+          ? `The stored observation was enriched by the detail page; these fields differ from the search teaser: ${changedFields.join(", ")}.`
+          : `Listing changed since the last observation: ${changedFields.join(", ")}.`,
       );
     }
     if (

@@ -149,6 +149,13 @@ Fetch and normalise one public listing.
 
 `listing` (normalised `CarListing`) plus `cached`, `cacheAgeMs`, `warnings`.
 
+`warnings` states what changed between the stored observation and the current one.
+A first detail read of a listing that was previously seen only as a search teaser
+reports that the observation was *enriched by the detail page* — the teaser publishes
+fewer fields than the detail page, and that difference is not a seller-side change.
+A difference between two detail observations is reported as a change of the listing.
+A price difference is reported separately as `Price changed from … to …`.
+
 `CarListing` fields: `id`, `url`, `title`, `price`, `currency`, `priceNegotiable`, `make`,
 `model`, `generation`, `version`, `year`, `mileage`, `fuelType`, `engineCapacity`, `powerHp`,
 `transmission`, `gearbox`, `bodyType`, `color`, `colorType`, `doors`, `seats`, `vin`,
@@ -296,7 +303,11 @@ The history is a **server-side observation log**, not a source-side price archiv
 - a listing that this server has never fetched is reported as `known: false` and
   `status: unknown` — the absence of a page proves nothing about a listing that was
   never observed;
-- events are append-only and are never rewritten by a newer observation.
+- events are append-only and are never rewritten by a newer observation;
+- a `details_changed` event records that a later observation differed from the
+  stored one. A search teaser publishes fewer fields than a detail page, so the
+  first detail read of a teaser-observed listing also produces such an event —
+  it means "the observation got richer", not "the seller changed something".
 
 ---
 
@@ -343,6 +354,10 @@ Place one listing inside a cohort of comparable offers.
 | `warnings`                   | Sample-size and data-availability caveats                         |
 
 The result describes the observed sample only. It is not a market-wide valuation.
+
+The cached entry is keyed by the listing URL only. `forceRefresh` is a request
+directive, not part of the query: a forced computation replaces the cached entry
+instead of creating a second one, so the next call serves the fresh result.
 
 ---
 
@@ -446,7 +461,7 @@ Return a shortlist of offers with transparent, recomputable reasons.
 | `sellerType`        | `private` or `professional`                                  |
 | `limit`             | Shortlist size, 1–10 (default 5)                             |
 | `enrich`            | Fetch detail pages for the shortlist (default `true`)        |
-| `weights`           | Optional per-criterion weight overrides (non-negative)         |
+| `weights`           | Optional per-criterion weight overrides (non-negative)        |
 
 ### Result fields
 
@@ -467,6 +482,20 @@ Return a shortlist of offers with transparent, recomputable reasons.
 Criteria: `price` (percentile inside the observed cohort), `year`, `mileage`,
 `equipment`, `seller` and `documentation` (VIN, registration, service history,
 accident information and photos).
+
+Every score is in the 0–1 range and is computable from the reported values:
+
+- `price` = 1 − (share of the cohort priced at or below this offer), so the most
+  expensive offer scores 0 and the cheapest one scores highest;
+- `year` = 1 when the production year meets the requested minimum, otherwise 0;
+- `mileage` = 1 − (mileage ÷ requested maximum), clamped to 0–1;
+- `equipment` = share of the requested equipment terms found in the published list;
+- `seller` = 1 when the seller type matches the request, otherwise 0;
+- `documentation` = share of the published documentation signals (VIN, registration,
+  service history, accident information, at least three photos) present in the listing.
+
+The weighted total is the weighted mean of the criteria that could be evaluated;
+criteria with `score: null` are excluded from both the numerator and the divisor.
 
 Rules:
 

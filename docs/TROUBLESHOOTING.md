@@ -280,8 +280,14 @@ npm run doctor                 # node, config, DB, MCP server
 npm run doctor -- --live       # + one live Otomoto request
 opencode mcp list              # connection status
 node scripts/e2e-smoke.mjs     # MCP handshake + tools/list + one tool call
+npm run smoke:live:workflow   # full buyer workflow against live Otomoto
 npm run check                  # typecheck + lint + format + tests
 ```
+
+`npm run smoke:live:workflow` starts a fresh `dist/index.js` (build first) and
+runs search → details → market position → insights → recommendations → enrichment
+→ comparison → price history against the live site. It writes its database to
+`.tmp-live/` and prints a JSON summary on stdout.
 
 If you still cannot connect, capture stderr from the server process and the output of
 `opencode mcp list`, then file an issue with your Node version and OS.

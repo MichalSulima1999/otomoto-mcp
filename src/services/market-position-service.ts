@@ -92,8 +92,11 @@ export class MarketPositionService {
   ): Promise<MarketPositionResult> {
     assertListingUrl(url);
     const canonical = canonicalListingUrl(url);
+    // Cache identity ignores `forceRefresh`: it is a request directive, not
+    // part of the query. A forced computation must replace the cached entry
+    // instead of creating a second one that later calls would never see.
     const key = `market-position:${createHash("sha256")
-      .update(`${canonical}|${forceRefresh ? "1" : "0"}`)
+      .update(canonical)
       .digest("hex")}`;
 
     if (!forceRefresh) {

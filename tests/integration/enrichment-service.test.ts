@@ -76,4 +76,18 @@ describe("EnrichmentService", () => {
     expect(result.budget.detailRequests).toBe(1);
     expect(h.requests).toHaveLength(1);
   });
+
+  it("does not charge a listing served from the cache to the budget", async () => {
+    h = createHarness([{ match: "/oferta/", body: detailFixture() }]);
+
+    await h.enrichment.enrich([firstUrl]);
+    const requestsAfterFirst = h.requests.length;
+
+    const result = await h.enrichment.enrich([firstUrl, secondUrl]);
+
+    // The first URL is a cache hit, so only the second one costs a request.
+    expect(result.results[0]?.cached).toBe(true);
+    expect(result.budget.detailRequests).toBe(1);
+    expect(h.requests.length).toBe(requestsAfterFirst + 1);
+  });
 });

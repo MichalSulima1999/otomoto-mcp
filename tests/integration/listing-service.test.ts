@@ -115,6 +115,60 @@ describe("ListingService", () => {
     expect(second.warnings.join(" ")).toMatch(/Price changed/i);
   });
 
+  it("does not call a detail page richer than a search teaser a seller change", async () => {
+    const sparseSearch = searchFixture()
+      .replaceAll("IDAAA111", "IDZZZ999")
+      .replaceAll('\\"id\\":\\"111\\"', '\\"id\\":\\"source-999\\"');
+    h = createHarness([
+      { match: "/oferta/", body: detailFixture() },
+      { match: "/osobowe", body: sparseSearch },
+    ]);
+
+    await h.search.search({
+      make: "Toyota",
+      model: "Corolla",
+      forceRefresh: true,
+    });
+    const stored = h.listings.findByUrl(url);
+    expect(stored?.provenance).toBe("search");
+
+    const result = await h.details.getDetails(url, true);
+
+    expect(result.warnings.join(" ")).toContain("enriched by the detail page");
+    expect(result.warnings.join(" ")).not.toContain(
+      "Listing changed since the last observation",
+    );
+  });
+
+  it("reports a real change between two detail observations", async () => {
+    let price = 78000;
+    const route: FakeRoute = { match: "/oferta/", body: "" };
+    route.body = detailFixture().replace(
+      '"value":"78000"',
+      `"value":"${price}"`,
+    );
+    h = createHarness([route]);
+
+    await h.details.getDetails(url);
+
+    price = 75000;
+    route.body = detailFixture().replace(
+      '"value":"78000"',
+      `"value":"${price}"`,
+    );
+    route.body = route.body.replace(
+      "Auto zadbane",
+      "Auto zadbane i serwisowane",
+    );
+
+    const second = await h.details.getDetails(url, true);
+
+    expect(second.warnings.join(" ")).toContain(
+      "Listing changed since the last observation",
+    );
+    expect(second.warnings.join(" ")).toMatch(/Price changed/i);
+  });
+
   it("does not let a later sparse search erase enriched detail data", async () => {
     const sparseSearch = searchFixture()
       .replaceAll("IDAAA111", "IDZZZ999")

@@ -78,13 +78,20 @@ export class EnrichmentService {
       const canonical = canonicalListingUrl(url);
       try {
         assertListingUrl(url);
-        // The request budget counts source requests, so an URL rejected locally
-        // does not consume it.
-        detailRequests += 1;
+      } catch (error) {
+        // The URL was rejected locally, so no source request was spent on it.
+        results.push(toFailure(canonical, error));
+        continue;
+      }
+
+      try {
         const details = await this.deps.details.getDetails(
           canonical,
           forceRefresh,
         );
+        // The budget counts source requests, so a listing served from the
+        // local cache is not charged to it.
+        if (!details.cached) detailRequests += 1;
         results.push({
           url: canonical,
           ok: true,
@@ -94,6 +101,8 @@ export class EnrichmentService {
           warnings: details.warnings,
         });
       } catch (error) {
+        // A failed lookup always attempted a source request.
+        detailRequests += 1;
         results.push(toFailure(canonical, error));
       }
     }
