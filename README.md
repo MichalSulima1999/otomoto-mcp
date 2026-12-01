@@ -253,6 +253,8 @@ source pages, so high pages do not skip rows.
 | `get_listing_stats` | Descriptive statistics for an observed sample                   |
 
 Full parameter and result reference: [`docs/TOOLS.md`](./docs/TOOLS.md).
+The planned and deferred work is split into two plans in
+[`docs/ROADMAP.md`](./docs/ROADMAP.md).
 
 Dated recommendation snapshots, including the live hatchback shortlist for the Lublin area,
 are kept in [`docs/RECOMMENDATIONS.md`](./docs/RECOMMENDATIONS.md). The forum-based buyer's
@@ -396,7 +398,7 @@ opencode mcp list
 .
 ├── .github/            # CI workflow and pull-request template
 ├── .opencode/          # project MCP config, agents and commands
-├── docs/{DATA_SOURCE,TOOLS,TROUBLESHOOTING,RECOMMENDATIONS,FORUM_RESEARCH_5_10K,FUN_CARS_30K}.md
+├── docs/{DATA_SOURCE,TOOLS,TROUBLESHOOTING,ROADMAP,RECOMMENDATIONS,FORUM_RESEARCH_5_10K,FUN_CARS_30K}.md
 ├── scripts/            # fixture generation + smoke tests (not shipped)
 ├── src/
 ├── tests/{unit,integration,fixtures,mocks}

@@ -175,3 +175,95 @@ snapshotu jego nowszymi danymi.
   jazda próbna. Przy autach za 2,5–4 tys. zł rezerwa 1,5–2 tys. zł na pakiet startowy
   jest realistyczna, a nie opcjonalna.
 - Snapshot ma charakter punktowy; oferty mogą zniknąć lub zmienić cenę w ciągu godzin.
+
+---
+
+## 2026-11-28 — samochody do jazdy, Lublin +100 km, do 30 000 zł
+
+### Zakres i metodologia
+
+- **Źródło danych:** lokalny serwer MCP Otomoto (`search_offers`, `get_offer_details`).
+- **Snapshot wyszukiwania i szczegółów:** `2026-11-28T10:12:23Z` (11:12 CET).
+- **Filtry podstawowe:** benzyna, samochody używane, maksymalnie 30 000 zł, Lublin,
+  promień 100 km.
+- **Grupy modeli:** Mazda MX-5, Suzuki Swift Sport, Ford Fiesta ST, Ford Focus ST,
+  MINI Cooper S, BMW Seria 3 (E46/E90), Audi TT, Toyota Celica, Hyundai Coupe,
+  Alfa Romeo Brera/GT, Peugeot 208 GTI/RCZ, SEAT León FR/Ibiza Cupra, Škoda Octavia RS,
+  Renault Clio RS/Mégane RS/GT.
+- **Doszukiwanie ofert:** dodatkowe przeszukania po napędzie `rwd` + manual, nadwoziu
+  `coupe` i `cabriolet` oraz po mocy od 160 KM, aby nie pominąć aut spoza listy modeli.
+- **Kryterium wyboru:** przyjemność z jazdy, napęd na tylne koła lub lekki manual,
+  uczciwy hot hatch; brak `Uszkodzony: Tak`, brak aut po poważnych kolizjach, swapów
+  silnika i jawnych projektów. Przy cenie blisko 30 000 zł wymagana rezerwa na serwis.
+- **Ograniczenie promienia:** filtr odległości Otomoto jest przybliżony. W wynikach
+  pojawiły się Radom (ok. 180 km), Bierwiecka Wola (ok. 130 km) i Trojanów (ok. 115 km);
+  te oferty odrzucono lub oznaczono jako poza realnym promieniem.
+- **Zastrzeżenie:** ceny, przebiegi i historie są deklaracjami sprzedających. Snapshot
+  nie potwierdza stanu technicznego ani bezwypadkowości konkretnego egzemplarza.
+
+### Zestaw ofert
+
+| # | Oferta | ID oferty | Cena | Rok | Przebieg | Silnik | Napęd / skrzynia | Lokalizacja | Sprzedawca |
+| ---: | --- | --- | ---: | ---: | ---: | --- | --- | --- | --- |
+| 1 | [Mazda MX-5 1.6 16V](https://www.otomoto.pl/osobowe/oferta/mazda-mx-5-ID6IkkQJ.html) | `6151802485` | 23 500 zł | 2002 | 167 000 km | 1.6/1598 cm³, 110 KM | RWD / manual | Opatów (ok. 100 km) | prywatny |
+| 2 | [Audi TT Coupé 1.8T Quattro](https://www.otomoto.pl/osobowe/oferta/audi-tt-ID6IjqeJ.html) | `6151584865` | 16 500 zł | 1999 | 230 000 km | 1.8T/1781 cm³, 180 KM | quattro / manual | Lublin | prywatny |
+| 3 | [Audi TT Roadster 1.8T](https://www.otomoto.pl/osobowe/oferta/audi-tt-roadster-ID6Ijyda.html) | `6151615520` | 24 900 zł | 1999 | 202 583 km | 1.8T/1781 cm³, 180 KM | FWD / manual | Łuków (ok. 90 km) | prywatny |
+| 4 | [Peugeot RCZ 1.6 THP](https://www.otomoto.pl/osobowe/oferta/peugeot-rcz-ID6Ieckj.html) | `6150339755` | 23 900 zł | 2010 | 127 493 km | 1.6/1598 cm³, 156 KM | FWD / manual | Lublin | prywatny |
+| 5 | [BMW 320i (E90)](https://www.otomoto.pl/osobowe/oferta/bmw-seria-3-ID6IjTt7.html) | `6151697233` | 14 700 zł | 2005 | 237 300 km | 2.0/1995 cm³, 150 KM | RWD / manual | Lublin | prywatny |
+| 6 | [Renault Mégane 2.0 TCe GT 180](https://www.otomoto.pl/osobowe/oferta/renault-megane-ID6IkN3v.html) | `6151910910` | 27 900 zł | 2010 | 206 000 km | 2.0/1998 cm³, 180 KM | FWD / manual | Łęczna (ok. 25 km) | profesjonalny |
+| 7 | [Hyundai Coupe 2.0](https://www.otomoto.pl/osobowe/oferta/hyundai-coupe-ID6IiUt0.html) | `6151462742` | 19 700 zł | 2007 | 165 700 km | 2.0/1975 cm³, 143 KM | FWD / manual | Opatów (ok. 100 km) | prywatny |
+| 8 | [Volkswagen Scirocco 2.0 TSI](https://www.otomoto.pl/osobowe/oferta/volkswagen-scirocco-ID6IgBSN.html) | `6150914649` | 26 900 zł | 2009 | 228 159 km | 2.0/1984 cm³, 200 KM | FWD / manual | Leokadia (granica promienia) | prywatny |
+
+### Uzasadnienie i punkty kontroli
+
+| # | Rekomendacja | Najważniejsze punkty kontroli |
+| ---: | --- | --- |
+| 1 | Najczystsza definicja frajdy w tym budżecie: lekkie RWD, manual, 110 KM, limitowana wersja Laser Blue. Sprzedawca deklaruje garażowanie, zdrowe progi, podłużnice i podłogę oraz długą listę świeżych napraw (rozrząd, uszczelki, sprzęgło, chłodnica, płyny, hamulce, opony). | Korozja progów, podłużnic, podłogi i nadkoli — obejrzeć od spodu i porównać ze zdjęciami. Stan dachu i mechanizmu, wycieki silnika i mostu, praca skrzyni i sprzęgła, luz na drążku. Potwierdzić przebieg i książkę serwisową. 110 KM to wersja NB 1.6 — nie 1.8. |
+| 2 | Najlepszy stosunek ceny do charakteru: 180 KM, quattro i manual za 16 500 zł, czyli ok. 13 500 zł rezerwy. Egzemplarz z Lublina, bez statusu uszkodzenia, z aktualnym przeglądem i OC. | Serwis Haldexa i tylnego mostu, stan turbo i rozrządu, praca sprzęgła, zawieszenie i tuleje. Sprawdzić, czy quattro faktycznie działa, oraz historię importu. 230 000 km wymaga potwierdzenia serwisem, nie tylko opisem. |
+| 3 | Najlepiej udokumentowana historia w zestawieniu: pierwszy właściciel w Polsce od 2008 r., zeszyt wszystkich serwisów, bezwypadkowy, 180 KM i otwarty dach. Auto od lat używane rekreacyjnie. | Dach i mechanizm składania, uszczelnienia, korozja podłogi i progów, rozrząd, turbo, sprzęgło, pompa ABS. 202 583 km — sprawdzić kompresję i zużycie oleju. Napęd przedni, nie quattro. |
+| 4 | Najmłodszy i najniżej przebiegowy sensowny coupé: 127 493 km, 156 KM, manual, prywatny sprzedawca, 3 lata użytkowania i udokumentowane naprawy. Lokalnie w Lublinie. | Silnik 1.6 THP (EP6) — rozrząd, zużycie oleju, pompa wysokiego ciśnienia, nagar na zaworach. Ogłoszenie nie deklaruje bezwypadkowości (`Bezwypadkowy: Nie`), więc wymagany pomiar lakieru i kontrola VIN. Sprawdzić zawieszenie i elektrykę. |
+| 5 | Uczciwe, udokumentowane RWD + manual w rozsądnej cenie: 150 KM, jeden właściciel w Polsce, oryginalny lakier poza maską, potwierdzony przebieg i VIN. Duża rezerwa na start. | Silnik N46 — zużycie oleju, rozrząd, Valvetronic, uszczelki. Sprzęgło, zawieszenie tylne, korozja podwozia. 150 KM to nie hot hatch — frajda z napędu, nie z mocy. |
+| 6 | Najbardziej „hot hatch” w realnym promieniu: 180 KM, pięciodrzwiowy, manual, deklarowany bezwypadkowy i oryginalny lakier. Sprzedawca profesjonalny, świeża oferta. | 206 000 km i cena 27 900 zł zostawiają tylko ok. 2 100 zł rezerwy. Sprawdzić turbo, sprzęgło, skrzynię, zawieszenie i historię serwisową. Wersja GT 180, nie R.S. — zawieszenie i hamulce inne niż w R.S. |
+| 7 | Rozsądna, tania alternatywa dla coupé: 143 KM, manual, 165 700 km, prywatny sprzedawca, bez statusu uszkodzenia. Prostota mechaniki i niskie koszty utrzymania. | Silnik 2.0 Beta II — rozrząd, zużycie oleju, uszczelki. Korozja tylnych nadkoli i klapy, szyberdach i jego odpływy, sprzęgło. To auto bardziej „sportowo wyglądające” niż szybkie. |
+| 8 | Najmocniejsza propozycja w zestawieniu: 200 KM, manual, po remoncie silnika (m.in. tłoki, rozrząd, panewki, głowica, sprzęgło) i z softem ABT 240 KM. | Remont silnika musi mieć faktury i dokumentację; bez niej to duże ryzyko. Sprawdzić zużycie oleju po remoncie, turbo, sprzęgło, pracę skrzyni i czy moc jest zgodna z deklaracją. Leokadia leży blisko granicy promienia. |
+
+### Istotne oferty odrzucone
+
+| Oferta | Powód odrzucenia |
+| --- | --- |
+| Ford Focus ST Mk3 2.0 EcoBoost, 2012, 294 000 km, 19 900 zł, Zamość | Sprzedawca wprost pisze: `Auto uszkodzone w prawy przedni narożnik`, auto po szkodzie i po opłatach celnych. Wykluczone przez kryteria. |
+| BMW 325i (E90) 2005, 264 000 km, 6 900 zł, Zamość | `Uszkodzony: Tak`; samochód obecnie nie odpala po zerwaniu paska osprzętu. Projekt, nie auto do jazdy. |
+| BMW 325i (E90) 2006, 290 000 km, 16 999 zł, Lublin | Silnik bierze ok. 1 litr oleju na 600 km — jawna informacja sprzedawcy. Automat, wysokie ryzyko remontu. |
+| MINI Cooper S R56 2009, 179 000 km, 9 900 zł, Pionki | `Uszkodzony: Tak`; ubytek płynu chłodniczego, biały dym z wydechu, uszczelka pod głowicą, odbiór lawetą. |
+| Ford Focus ST Mk2 2.5T, 2009, 256 227 km, 29 900 zł, Radom | Poza realnym promieniem (ok. 180 km) i na suficie budżetu bez rezerwy. Egzemplarz wygląda sensownie, ale to nie zakup „pod Lublinem”. |
+| Audi TT 1.8 T quattro 225 KM, 2001, 157 312 km, 25 900 zł, Bierwiecka Wola | Poza realnym promieniem (ok. 130 km); handlowa oferta z importu szwajcarskiego. Warta uwagi tylko przy gotowości na dalszą trasę. |
+| SEAT León FR / Škoda Octavia RS | Wszystkie znalezione egzemplarze (Wielogóra, Radom, Rajec Poduchowny) leżą poza realnym promieniem 100 km. |
+| Ford Fiesta ST 2015 1.0 EcoBoost 140 KM, 22 500 zł, Kraśnik | To wersja 1.0 EcoBoost 140 KM, a nie ST150/ST180 — „ciepła” Fiesta, nie pełny hot hatch. |
+| Alfa Romeo GT 1.8 TS, 2005, 48 700 km, 5 600 zł, Lublin | Bardzo niska cena i przebieg wymagają szczególnej weryfikacji; sprzedawca zaznacza, że lakier jest do poprawek. Nie jest to pewny zakup ani auto sportowe. |
+
+### Krótka selekcja
+
+- **Najlepszy wybór do jazdy:** Mazda MX-5 1.6 za 23 500 zł — o ile blacharka i podłoga
+  wyglądają jak na zdjęciach. To auto, które daje frajdę bez wysokich prędkości.
+- **Najlepszy stosunek ceny do frajdy:** Audi TT 1.8T quattro za 16 500 zł — zostawia
+  największą rezerwę, ale wymaga sprawdzenia turbo, Haldexa i historii.
+- **Najlepiej udokumentowany egzemplarz:** Audi TT Roadster za 24 900 zł — jeden właściciel
+  od 2008 r. i zeszyt serwisowy.
+- **Najrozsądniejszy nowoczesny coupé:** Peugeot RCZ 1.6 THP za 23 900 zł — najniższy
+  przebieg, ale silnik EP6 i brak deklaracji bezwypadkowości wymagają kontroli.
+- **Uczciwe RWD do codziennej jazdy:** BMW 320i E90 za 14 700 zł — wolniejsze, ale
+  udokumentowane i zostawia dużą rezerwę.
+- **Hot hatch z czterema drzwiami:** Renault Mégane GT 180 za 27 900 zł — sprawdzić,
+  czy 206 000 km i cena nie zjadają rezerwy.
+- **Najtańsze wejście w TT:** Audi TT 1.8T za 10 500 zł z Lublina — wymaga pompki ABS
+  i ma 259 932 km; tylko dla osoby, która sama ogarnia naprawy.
+
+### Uwagi końcowe
+
+- Odległości podano orientacyjnie; przed wyjazdem potwierdzić trasę, a nie tylko filtr
+  Otomoto. Opatów, Łuków i Leokadia leżą blisko granicy 100 km.
+- Rezerwa 3 000–5 000 zł jest realistyczna przy Audi TT, BMW E90 i Mégane; przy MX-5
+  i RCZ warto mieć osobne 2 000–3 000 zł na opony, płyny i pierwszy serwis.
+- Przed zakupem: VIN, historia szkód, pomiar lakieru, jazda próbna i niezależna
+  inspekcja. Dotyczy to zwłaszcza aut importowanych i tych z remontem silnika.
+- Snapshot jest punktowy; oferty mogą zniknąć lub zmienić cenę w ciągu godzin.
