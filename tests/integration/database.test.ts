@@ -613,6 +613,27 @@ describe("ListingsRepository", () => {
     db.close();
   });
 
+  it("reports an event kind this server does not recognise as unknown", () => {
+    const { db } = makeDb();
+    const repo = new ListingsRepository(db);
+    const url = listing().url;
+
+    repo.upsert(listing(), 1_000);
+    // A row written by a newer version of this server.
+    db.prepare(
+      `INSERT INTO listing_events (url, kind, value, observed_at, source)
+         VALUES (?, 'price_increased', '{}', ?, 'otomoto.pl')`,
+    ).run(url, 2_000);
+
+    const history = repo.history(url);
+    // The unknown kind is not masked as a details change.
+    expect(history.events.map((event) => event.kind)).toEqual([
+      "created",
+      "unknown",
+    ]);
+    db.close();
+  });
+
   it("keeps a removal as the last lifecycle state until the listing returns", () => {
     const { db } = makeDb();
     const repo = new ListingsRepository(db);

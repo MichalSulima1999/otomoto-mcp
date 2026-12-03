@@ -23,8 +23,15 @@ export type ListingProvenance = "search" | "detail" | "unknown";
 export type ListingEventKind =
   "created" | "price_changed" | "details_changed" | "removed" | "relisted";
 
+/**
+ * A stored event kind. `unknown` is used only for rows whose kind this server
+ * does not recognise (for example a row written by a newer version); it is
+ * never written by this server.
+ */
+export type StoredListingEventKind = ListingEventKind | "unknown";
+
 export interface ListingEvent {
-  kind: ListingEventKind;
+  kind: StoredListingEventKind;
   /** When this server observed the event (not a source-side timestamp). */
   observedAt: number;
   price?: number;
@@ -550,7 +557,9 @@ function isListingEventKind(value: unknown): value is ListingEventKind {
 
 /** Rebuilds a lifecycle event from a stored row. */
 function hydrateEvent(row: Record<string, unknown>): ListingEvent {
-  const kind = isListingEventKind(row.kind) ? row.kind : "details_changed";
+  // An unrecognised kind is reported as `unknown` instead of being masked as
+  // a details change, so a corrupted row cannot look like a real observation.
+  const kind = isListingEventKind(row.kind) ? row.kind : "unknown";
   let value: Record<string, unknown> = {};
   try {
     const parsed = JSON.parse(String(row.value ?? "{}")) as unknown;

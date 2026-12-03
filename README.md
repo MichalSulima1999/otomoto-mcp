@@ -362,7 +362,7 @@ Invalid or out-of-range values fall back to the default with a warning on stderr
 npm test
 ```
 
-23 suites, 265 tests covering:
+23 suites, 280 tests covering:
 
 - URL builder (path/query mapping, sorting, post-filters, URL validation)
 - Normalisers (Polish number formats, mileage, capacity, power, price, entities)

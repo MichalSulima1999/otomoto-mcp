@@ -11,7 +11,10 @@ import { type OtomotoHttpClient } from "../otomoto/client.js";
 import { assertListingUrl, parseDetailHtml } from "../otomoto/parser.js";
 import { type UrlBuilder } from "../otomoto/url-builder.js";
 import type { CarListing, ListingDetailsResult } from "../otomoto/types.js";
-import { ListingNotFoundError } from "../errors/application-errors.js";
+import {
+  ListingNotFoundError,
+  SourceUnavailableError,
+} from "../errors/application-errors.js";
 
 export class ListingService {
   private readonly config: AppConfig;
@@ -62,11 +65,7 @@ export class ListingService {
     }
 
     const response = await this.http.get(canonical);
-    if (
-      response.status === 404 ||
-      response.status === 410 ||
-      response.status === 520
-    ) {
+    if (response.status === 404 || response.status === 410) {
       // The source no longer serves this page. Record the removal only for
       // listings this server has seen before; an unknown URL proves nothing.
       this.listings.markRemoved(canonical, Date.now());
@@ -74,6 +73,20 @@ export class ListingService {
         httpStatus: response.status,
         retryable: false,
       });
+    }
+    if (response.status === 520) {
+      // 520 is Cloudflare's "origin error": the origin server failed, the
+      // listing may still exist. It is a transient source failure, never
+      // evidence that the listing was removed.
+      throw new SourceUnavailableError(
+        "Otomoto returned a transient origin error for this listing.",
+        {
+          httpStatus: response.status,
+          url: canonical,
+          retryable: true,
+          reason: "origin error (HTTP 520)",
+        },
+      );
     }
 
     const { listing, warnings } = parseDetailHtml(response.body, canonical);

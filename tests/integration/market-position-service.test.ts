@@ -157,4 +157,22 @@ describe("MarketPositionService", () => {
     expect(afterRefresh.listing.source).toBe("live_detail");
     expect(h.requests.length).toBe(requestsAfterRefresh);
   });
+
+  it("labels a detail read served from the cache as a stored observation", async () => {
+    h = createHarness([
+      { match: "/oferta/", body: detailFixture() },
+      { match: "/osobowe", body: sourcePageFixture(1, 64, 32) },
+    ]);
+
+    // The detail page is read once and cached, but the listing itself is not
+    // stored, so the market position has to read the detail page.
+    await h.details.getDetails(subjectUrl);
+    h.listings.markRemoved(subjectUrl);
+    h.db.prepare("DELETE FROM listings WHERE url = ?").run(subjectUrl);
+
+    const result = await h.marketPosition.compute(subjectUrl);
+
+    // The cached detail is not a live observation.
+    expect(result.listing.source).toBe("stored_observation");
+  });
 });

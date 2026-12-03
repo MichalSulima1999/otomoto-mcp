@@ -202,7 +202,12 @@ export class MarketPositionService {
     return result;
   }
 
-  /** Reads the subject listing from the store, or from the source when needed. */
+  /**
+   * Reads the subject listing from the store, or from the source when needed.
+   *
+   * A detail read served from the local cache is still a stored observation,
+   * not a live one, and is labelled as such.
+   */
   private async resolveSubject(
     canonical: string,
     forceRefresh: boolean,
@@ -215,7 +220,10 @@ export class MarketPositionService {
       return { listing: stored.payload, source: "stored_observation" };
     }
     const details = await this.deps.details.getDetails(canonical, forceRefresh);
-    return { listing: details.listing, source: "live_detail" };
+    return {
+      listing: details.listing,
+      source: details.cached ? "stored_observation" : "live_detail",
+    };
   }
 
   /** Derives the comparable cohort from the subject listing. */

@@ -27,10 +27,11 @@ Failures have two distinct shapes:
 
 The handler-generated structured error codes currently emitted are `INVALID_ARGUMENT`,
 `SOURCE_BLOCKED`, `SOURCE_UNAVAILABLE`, `SOURCE_TIMEOUT`, `PARSE_FAILURE`,
-`LISTING_NOT_FOUND`, `CACHE_FAILURE`, `DATABASE_FAILURE`, and `INTERNAL`.
+`LISTING_NOT_FOUND`, `RESPONSE_TOO_LARGE`, `CACHE_FAILURE`, `DATABASE_FAILURE`, and
+`INTERNAL`.
 
 A response larger than `OTOMOTO_MCP_MAX_RESPONSE_BYTES` (default 2 000 000 bytes) is
-replaced by a structured `INVALID_ARGUMENT` error that reports the actual and the
+replaced by a structured `RESPONSE_TOO_LARGE` error that reports the actual and the
 allowed size. Responses are never truncated.
 
 `retryable` is advisory: it identifies a failure category for which another attempt may be
@@ -40,9 +41,12 @@ network-layer failures, request timeouts, HTTP `429`, and transient server statu
 uses exponential backoff and honours a bounded `Retry-After` delay when one is supplied.
 Every physical attempt, including retries, passes through the same spacing and concurrency
 limiter. Immediate access blocks such as HTTP `401`/`403`/`407` and challenge pages are not
-retried. HTTP `404`, `410` and `520` are ordinary "no page" responses: search treats
-them as the end of the result set once a source total is known and as
-`SOURCE_UNAVAILABLE` otherwise; detail calls report `LISTING_NOT_FOUND`.
+retried. HTTP `404` and `410` are ordinary "no page" responses: search treats them as the
+end of the result set once a source total is known and as `SOURCE_UNAVAILABLE` otherwise;
+detail calls report `LISTING_NOT_FOUND` and record the removal of a listing this server
+has observed before. HTTP `520` is Cloudflare's transient origin error: a search treats it
+as a missing source page, a detail call reports a retryable `SOURCE_UNAVAILABLE` and
+**never** records a removal, because the listing may still exist.
 
 ---
 
@@ -292,7 +296,10 @@ Return the lifecycle this server observed for one listing.
 | `events`       | Ordered event list                                                    |
 | `note`         | Explicit statement about what the history does and does not cover     |
 
-Event kinds: `created`, `price_changed`, `details_changed`, `removed`, `relisted`.
+Event kinds: `created`, `price_changed`, `details_changed`, `removed`, `relisted`,
+and `unknown` — the last one marks a stored event whose kind this server does not
+recognise (for example a row written by a newer version). This server never writes
+an `unknown` event.
 
 The history is a **server-side observation log**, not a source-side price archive:
 
@@ -325,7 +332,9 @@ Place one listing inside a cohort of comparable offers.
 ### Behaviour
 
 - The subject listing is read from the last stored observation, or from the source
-  when `forceRefresh` is set.
+  when `forceRefresh` is set. A detail read served from the local cache is still a
+  stored observation, so `listing.source` is `stored_observation` in that case and
+  `live_detail` only after a fresh source request.
 - The cohort is built from the same source: make, model, year ± 1, an upper mileage
   bound (130 % of the subject mileage, because Otomoto publishes no lower mileage
   bound), fuel type, gearbox, body type and drivetrain.
@@ -418,8 +427,8 @@ Return dated, cited knowledge about a make/model from the curated, offline corpu
 | `note`     | Explicit statement that community entries are opinions |
 | `warnings` | Knowledge files that were rejected at load time        |
 
-Record fields: `id`, `make`, `model`, `generation`, `engine`, `years`, `category`
-(`reliability`, `typical-faults`, `running-costs`, `owner-sentiment`), `claim`,
+Record fields: `id`, `make`, `model`, `modelAliases`, `generation`, `engine`, `years`,
+`category` (`reliability`, `typical-faults`, `running-costs`, `owner-sentiment`), `claim`,
 `language`, `sourceType` (`official`, `technical`, `community`), `sourceUrl`,
 `publisher`, `publishedAt`, `accessedAt`, `sampleSize`, `confidence` and
 `inspectionPoints`.
@@ -427,12 +436,20 @@ Record fields: `id`, `make`, `model`, `generation`, `engine`, `years`, `category
 The corpus lives in `data/model-insights/*.json` and is reviewed by hand. The server
 never scrapes forums or articles at runtime, never copies full articles into the
 repository and never produces a reliability score. A record without a source URL and
-a date is rejected at load time, and a rejected file is reported in `warnings`
-instead of silently disappearing.
+a date is rejected at load time. Every record is validated on its own, so one
+malformed record is rejected while the rest of its file is still served; the rejected
+file and record are reported in `warnings` instead of silently disappearing.
 
 Matching is forgiving about case and diacritics, and a model query matches a longer
-model name (`Yaris` matches `Yaris II`). A `generation` or `engine` filter only
+model name (`Yaris` matches `Yaris II`). A record may declare `modelAliases` — other
+names of the same model — and a query for an alias finds it as well (`Micra III`
+finds the record curated as `Micra K12`). A `generation` or `engine` filter only
 returns records that declare that generation or engine.
+
+`accessedAt` is always present; `publishedAt` is only present when the source
+exposes a publication date. The curated corpus currently stores `accessedAt` for
+every record, so `sources[].publishedAt` is usually absent — that is a property of
+the corpus, not a missing field.
 
 ---
 
@@ -461,7 +478,7 @@ Return a shortlist of offers with transparent, recomputable reasons.
 | `sellerType`        | `private` or `professional`                                  |
 | `limit`             | Shortlist size, 1–10 (default 5)                             |
 | `enrich`            | Fetch detail pages for the shortlist (default `true`)        |
-| `weights`           | Optional per-criterion weight overrides (non-negative)        |
+| `weights`           | Optional per-criterion weight overrides                      |
 
 ### Result fields
 
@@ -477,6 +494,7 @@ Return a shortlist of offers with transparent, recomputable reasons.
 | `preferences`                           | The preferences as applied                                  |
 | `weights`                               | The weights as applied                                      |
 | `skipped`                               | How many offers were dropped and why                        |
+| `skipped.droppedByCut`                  | Offers left out because the shortlist was already full       |
 | `budget`                                | `searchRequests`, `detailRequests` and `maxDetailRequests`  |
 
 Criteria: `price` (percentile inside the observed cohort), `year`, `mileage`,
@@ -489,10 +507,12 @@ Every score is in the 0–1 range and is computable from the reported values:
   expensive offer scores 0 and the cheapest one scores highest;
 - `year` = 1 when the production year meets the requested minimum, otherwise 0;
 - `mileage` = 1 − (mileage ÷ requested maximum), clamped to 0–1;
-- `equipment` = share of the requested equipment terms found in the published list;
+- `equipment` = share of the requested equipment terms found in the published list,
+  matched on whole words;
 - `seller` = 1 when the seller type matches the request, otherwise 0;
-- `documentation` = share of the published documentation signals (VIN, registration,
-  service history, accident information, at least three photos) present in the listing.
+- `documentation` = share of the documentation signals **the listing actually
+  publishes** that are present: a signal the source never mentions is not evidence
+  that it is missing, and it does not lower the score.
 
 The weighted total is the weighted mean of the criteria that could be evaluated;
 criteria with `score: null` are excluded from both the numerator and the divisor.
@@ -502,17 +522,31 @@ Rules:
 - every criterion reports its own value, weight and source, and the applied weights
   are echoed back, so the ranking can be recomputed by the caller;
 - a criterion that the source data cannot support has `score: null` and is excluded
-  from the weighted total — it is never scored as zero and never guessed;
+  from the weighted total — it is never scored as zero and never guessed. A detail
+  page that publishes no equipment list makes the `equipment` criterion `null`, not
+  `0`; the same applies to a listing that publishes no documentation field at all;
 - `enrich: false` skips the detail pages, so `equipment` and `documentation` stay
   `null` and the response says so;
 - the price cohort is the observed market sample, so it contains the evaluated offer
   itself; the reported percentile is therefore the share of the sample priced at or
   below that offer;
+- the shortlist is selected in two steps: the candidates are first ordered by price,
+  year and mileage, the best `limit` of them are read in detail, and only then are
+  the equipment, seller and documentation criteria applied. An offer that the first
+  step left out never enters the final ranking; `skipped.droppedByCut` reports how
+  many offers that was;
+- a preference (`maxPrice`, `minYear`, `maxMileage`, `sellerType`) overrides the
+  filter field of the same name, and the override is listed in `warnings`;
 - a weight override that is negative or not a finite number is rejected, the default
   weight is kept and the response lists the rejected override in `warnings`;
 - an offer that does not publish the field a preference refers to (for example the
   make) is kept, and the offer's own `warnings` state that the preference could not
   be verified;
+- when the curated corpus has no record for the generation the listing publishes,
+  the model-level records are used and the offer warns that they cover a different
+  generation;
+- `budget.searchRequests` and `budget.detailRequests` count the source requests
+  that were actually attempted: a cached result costs nothing;
 - model risks come from the curated corpus and describe a generation, never the
   condition of one listing;
 - the tool never states that a car is safe, problem-free or the best option.
@@ -531,5 +565,5 @@ Rules:
 | `database.listings`          | Number of listings stored                                |
 | `database.lastObservationAt` | Last successful observation (ISO)                        |
 | `cache.entries`              | Number of cache entries                                  |
-| `knowledge`                  | Knowledge corpus directory, record count and load errors |
+| `knowledge`                  | Knowledge corpus directory (relative), record count and load errors |
 | `limits`                     | Configured timeouts, rate limits and cache TTLs          |

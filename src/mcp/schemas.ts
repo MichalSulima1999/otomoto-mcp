@@ -297,6 +297,7 @@ export const getPriceHistoryOutputSchema = {
         "details_changed",
         "removed",
         "relisted",
+        "unknown",
       ]),
       observedAt: z.number(),
       price: z.number().optional(),
@@ -435,15 +436,15 @@ export const recommendCarsInputSchema = z.object({
         .optional(),
       weights: z
         .object({
-          price: z.number().min(0).optional(),
-          year: z.number().min(0).optional(),
-          mileage: z.number().min(0).optional(),
-          equipment: z.number().min(0).optional(),
-          seller: z.number().min(0).optional(),
-          documentation: z.number().min(0).optional(),
+          price: z.number().optional(),
+          year: z.number().optional(),
+          mileage: z.number().optional(),
+          equipment: z.number().optional(),
+          seller: z.number().optional(),
+          documentation: z.number().optional(),
         })
         .describe(
-          "Optional overrides of the default criterion weights; the applied weights are echoed in the result",
+          "Optional overrides of the default criterion weights. Negative or non-finite values are ignored and reported in the response warnings.",
         )
         .optional(),
     })
@@ -588,6 +589,7 @@ export const recommendCarsOutputSchema = {
   skipped: z.object({
     count: z.number(),
     reasons: z.record(z.string(), z.number()),
+    droppedByCut: z.number(),
   }),
   budget: z.object({
     searchRequests: z.number(),

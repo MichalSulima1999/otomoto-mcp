@@ -43,7 +43,7 @@ describe("ListingService", () => {
     ).rejects.toBeInstanceOf(InvalidArgumentError);
   });
 
-  it.each([404, 410, 520])(
+  it.each([404, 410])(
     "reports a missing listing for HTTP %s",
     async (status) => {
       h = createHarness([{ match: "/oferta/", status }]);
@@ -53,12 +53,43 @@ describe("ListingService", () => {
     },
   );
 
-  it("records a removal when the source stops serving a known listing", async () => {
+  it("treats HTTP 520 as a transient source error, not a removal", async () => {
+    h = createHarness([{ match: "/oferta/", status: 520 }]);
+
+    await expect(h.details.getDetails(url)).rejects.toMatchObject({
+      code: "SOURCE_UNAVAILABLE",
+      details: { retryable: true },
+    });
+
+    // A transient origin error is no evidence that the listing is gone.
+    const history = h.history.getHistory(url);
+    expect(history.known).toBe(false);
+    expect(history.events).toEqual([]);
+  });
+
+  it("keeps a known listing active after a transient origin error", async () => {
     const route: FakeRoute = { match: "/oferta/", body: detailFixture() };
     h = createHarness([route]);
 
     await h.details.getDetails(url);
     route.status = 520;
+    route.body = "";
+
+    await expect(h.details.getDetails(url, true)).rejects.toMatchObject({
+      code: "SOURCE_UNAVAILABLE",
+    });
+
+    const history = h.history.getHistory(url);
+    expect(history.status).toBe("active");
+    expect(history.events.map((event) => event.kind)).toEqual(["created"]);
+  });
+
+  it("records a removal when the source stops serving a known listing", async () => {
+    const route: FakeRoute = { match: "/oferta/", body: detailFixture() };
+    h = createHarness([route]);
+
+    await h.details.getDetails(url);
+    route.status = 410;
     route.body = "";
 
     await expect(h.details.getDetails(url, true)).rejects.toBeInstanceOf(

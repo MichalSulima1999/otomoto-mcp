@@ -262,6 +262,126 @@ describe("MCP tool contracts", () => {
         "warnings",
         "weights",
       ]);
+      const skipped = structured.skipped as Record<string, unknown>;
+      expect(Object.keys(skipped).sort()).toEqual([
+        "count",
+        "droppedByCut",
+        "reasons",
+      ]);
+      await close();
+    } finally {
+      ctx.db.close();
+      rmSync(ctx.dir, { recursive: true, force: true });
+    }
+  });
+
+  it("keeps an invalid weight override out of the call and reports it", async () => {
+    globalThis.fetch = (async (input: string | URL | Request) => {
+      const url =
+        typeof input === "string"
+          ? input
+          : input instanceof URL
+            ? input.toString()
+            : input.url;
+      if (url.includes("/oferta/")) {
+        return new Response(detailFixture(), {
+          status: 200,
+          headers: { "content-type": "text/html; charset=utf-8" },
+        });
+      }
+      return new Response(searchFixture(), {
+        status: 200,
+        headers: { "content-type": "text/html; charset=utf-8" },
+      });
+    }) as typeof fetch;
+
+    const ctx = makeContext();
+    try {
+      const { client, close } = await connect(ctx);
+      const result = await client.callTool({
+        name: "recommend_cars",
+        arguments: {
+          filters: { make: "Toyota", model: "Corolla" },
+          preferences: { limit: 1, weights: { price: -1 } },
+        },
+      });
+
+      // The call itself succeeds: the invalid override is ignored and reported.
+      expect(result.isError).toBeFalsy();
+      const structured = result.structuredContent as {
+        ok: boolean;
+        weights: Record<string, number>;
+        warnings: string[];
+      };
+      expect(structured.ok).toBe(true);
+      expect(structured.weights.price).toBe(0.3);
+      expect(structured.warnings.join(" ")).toContain("Ignored invalid");
+      await close();
+    } finally {
+      ctx.db.close();
+      rmSync(ctx.dir, { recursive: true, force: true });
+    }
+  });
+
+  it("applies the response size limit to every tool", async () => {
+    globalThis.fetch = (async (input: string | URL | Request) => {
+      const url =
+        typeof input === "string"
+          ? input
+          : input instanceof URL
+            ? input.toString()
+            : input.url;
+      if (url.includes("/oferta/")) {
+        return new Response(detailFixture(), {
+          status: 200,
+          headers: { "content-type": "text/html; charset=utf-8" },
+        });
+      }
+      return new Response(sourcePageFixture(1, 64, 32), {
+        status: 200,
+        headers: { "content-type": "text/html; charset=utf-8" },
+      });
+    }) as typeof fetch;
+
+    const dir = mkdtempSync(join(tmpdir(), "otomoto-mcp-contract-"));
+    const config: AppConfig = {
+      ...DEFAULT_CONFIG,
+      dbPath: join(dir, "mcp.db"),
+      logLevel: "ERROR",
+      minRequestIntervalMs: 0,
+      requestJitterMs: 0,
+      maxResponseBytes: 1024,
+    };
+    const ctx = { ...createContext(config), dir };
+    try {
+      const { client, close } = await connect(ctx);
+      for (const call of [
+        {
+          name: "search_offers",
+          arguments: { make: "Toyota", model: "Corolla" },
+        },
+        {
+          name: "recommend_cars",
+          arguments: {
+            filters: { make: "Toyota", model: "Corolla" },
+            preferences: { limit: 2 },
+          },
+        },
+      ]) {
+        const result = await client.callTool(call);
+
+        expect(result.isError, call.name).toBe(true);
+        const structured = result.structuredContent as {
+          ok: boolean;
+          code: string;
+          bytes?: number;
+          limit?: number;
+        };
+        expect(structured.ok, call.name).toBe(false);
+        expect(structured.code, call.name).toBe("RESPONSE_TOO_LARGE");
+        expect(structured.limit, call.name).toBe(1024);
+        expect(structured.bytes, call.name).toBeGreaterThan(1024);
+      }
       await close();
     } finally {
       ctx.db.close();
@@ -295,7 +415,7 @@ describe("MCP tool contracts", () => {
         limit?: number;
       };
       expect(structured.ok).toBe(false);
-      expect(structured.code).toBe("INVALID_ARGUMENT");
+      expect(structured.code).toBe("RESPONSE_TOO_LARGE");
       expect(structured.limit).toBe(1024);
       expect(structured.bytes).toBeGreaterThan(1024);
       await close();

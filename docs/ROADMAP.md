@@ -1,6 +1,7 @@
 # Roadmap
 
-Status: Plan A implemented on 2026-11-30; Plan B still deferred.
+Status: Plan A implemented on 2026-11-30, reviewed and hardened on 2026-12-03; Plan B still
+deferred.
 Scope: the local Otomoto MCP server in this repository (public Otomoto listings, no account, no
 automation of protected flows).
 
@@ -13,11 +14,11 @@ This roadmap splits the work into two plans:
 
 | Item                                   | Status      | Notes                                                                                                                                                   |
 | -------------------------------------- | ----------- | ------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| A1 listing lifecycle and price history | Done        | Migration v4 `listing_events`; `get_price_history`; removal detected on `404`/`410`/`520`; relisting detected on the next observation                   |
+| A1 listing lifecycle and price history | Done        | Migration v4 `listing_events`; `get_price_history`; removal detected on `404`/`410`; `520` is a transient origin error and never records a removal; relisting detected on the next observation |
 | A2 market position                     | Done        | `get_market_position` with cohort definition, percentile, quartiles, `sampleSize` and `confidence`                                                      |
 | A3 batch enrichment                    | Done        | `enrich_offers(urls)` for 2–10 URLs; one URL failure does not fail the batch; request budget is reported                                                |
-| A4 curated model insights              | Done        | `data/model-insights/*.json` + `get_model_insights`; records without a source URL and a date are rejected at load time                                  |
-| A5 `recommend_cars`                    | Done        | Transparent weighted criteria, cited risks, pre-purchase checklist, skipped-offer report                                                                |
+| A4 curated model insights              | Done        | `data/model-insights/*.json` + `get_model_insights`; records without a source URL and a date are rejected at load time, one bad record does not reject its file |
+| A5 `recommend_cars`                    | Done        | Transparent weighted criteria, cited risks, pre-purchase checklist, skipped-offer report; a criterion the source cannot support scores `null`, never `0`       |
 | A6 supporting work                     | Done      | MCP annotations on every tool, output schemas for the new tools, `otomoto://health` resource, contract tests, per-call request budgets and a hard response-size cap (`OTOMOTO_MCP_MAX_RESPONSE_BYTES`) |
 
 Two decisions from the original draft were changed during implementation:
@@ -230,3 +231,27 @@ Each milestone is a separate pull request series and ends with `npm run verify` 
 3. Should `recommend_cars` remain advisory only, or may it apply a user-defined weighting of
    transparent criteria? — **Decided:** it may, and the applied weights plus every criterion
    value are returned so the ranking can be recomputed.
+
+## Independent review (2026-12-03)
+
+Plan A was reviewed against the rules in `AGENTS.md` (no fabricated values, no opaque scores,
+deterministic offline tests, documented contract). The review found no critical issue and no
+contract mismatch; the important findings were fixed in the same release:
+
+- a criterion the source cannot support was scored as `0` instead of `null` (equipment and
+  documentation) — a parse gap could now look like a negative fact about the car;
+- the shortlist was cut before the detail pages were read, so the final criteria could only
+  reorder the preselected subset — the two-stage selection is now documented and
+  `skipped.droppedByCut` reports how many offers the cut dropped;
+- `budget.searchRequests` reported the cached request count — both halves of the budget now
+  count the source requests that were actually attempted;
+- the weight schema rejected invalid overrides before the documented warning could be produced;
+- HTTP `520` (Cloudflare origin error) recorded a permanent `removed` event;
+- `get_market_position` labelled a cached detail read as `live_detail`;
+- two corpus records were unreachable under the name used by their source (`Micra III`,
+  `Corsa C/D`) — records may now declare `modelAliases`.
+
+The minor findings were fixed as well: the tool count in the startup log, the error-detail
+spread order, the `RESPONSE_TOO_LARGE` code for oversized responses, the absolute corpus path
+in the health resource, the equipment word-boundary matching, the unknown event kind, the
+"cheaper than N %" wording and the missing risks and checklist in the text summary.

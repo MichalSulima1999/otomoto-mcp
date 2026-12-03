@@ -154,10 +154,9 @@ function matches(record: ModelInsight, query: ModelInsightsQuery): boolean {
   const makeKey = normaliseInsightKey(query.make);
   const modelKey = normaliseInsightKey(query.model);
   const recordMake = normaliseInsightKey(record.make);
-  const recordModel = normaliseInsightKey(record.model);
 
   if (recordMake !== makeKey) return false;
-  if (!looseEquals(recordModel, modelKey)) return false;
+  if (!modelMatches(record, modelKey)) return false;
 
   if (query.generation !== undefined && query.generation.trim() !== "") {
     if (!record.generation) return false;
@@ -182,6 +181,17 @@ function matches(record: ModelInsight, query: ModelInsightsQuery): boolean {
   }
 
   return true;
+}
+
+/**
+ * Matches the model name of a record against the queried model.
+ *
+ * The record's own name and every declared alias are compared, so a query for
+ * "Micra III" finds the record curated as "Micra K12".
+ */
+function modelMatches(record: ModelInsight, modelKey: string): boolean {
+  const names = [record.model, ...(record.modelAliases ?? [])];
+  return names.some((name) => looseEquals(normaliseInsightKey(name), modelKey));
 }
 
 /** Equality that tolerates a generation suffix, e.g. "yaris" vs "yaris ii". */

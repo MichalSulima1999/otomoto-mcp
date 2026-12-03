@@ -14,7 +14,7 @@ import type { ScopedLogger } from "../utils/logger.js";
 import {
   AppError,
   InternalError,
-  InvalidArgumentError,
+  ResponseTooLargeError,
 } from "../errors/application-errors.js";
 import { OtomotoHttpClient } from "../otomoto/client.js";
 import { UrlBuilder } from "../otomoto/url-builder.js";
@@ -225,7 +225,7 @@ function ok(
   const bytes = Buffer.byteLength(serialized, "utf8");
   if (bytes > maxBytes) {
     return fail(
-      new InvalidArgumentError(
+      new ResponseTooLargeError(
         `The response exceeds the ${maxBytes}-byte limit (${bytes} bytes). Narrow the request.`,
         { bytes, limit: maxBytes },
       ),
@@ -242,13 +242,15 @@ function ok(
 function fail(error: unknown, operation: string): CallToolResult {
   if (error instanceof AppError) {
     const structured = {
+      // The details are spread first: a detail key must never overwrite the
+      // canonical code, message or retryable flag.
+      ...error.details,
       ok: false,
       operation,
       source: "Otomoto",
       code: error.code,
       message: error.message,
       retryable: error.details.retryable ?? false,
-      ...error.details,
     };
     return {
       content: [
@@ -709,6 +711,15 @@ export function buildServer(ctx: ServerContext): McpServer {
   return server;
 }
 
+/** Reports the corpus directory relative to the project root when possible. */
+function relativeCorpusDirectory(directory: string): string {
+  const normalised = directory.replace(/\\/g, "/");
+  const marker = "/data/model-insights";
+  const index = normalised.lastIndexOf(marker);
+  if (index === -1) return directory;
+  return normalised.slice(index + 1);
+}
+
 /** Exposes server state, cache size and configured limits as a resource. */
 function registerHealthResource(server: McpServer, ctx: ServerContext): void {
   server.registerResource(
@@ -736,7 +747,9 @@ function registerHealthResource(server: McpServer, ctx: ServerContext): void {
         },
         cache: { entries: ctx.cache.count() },
         knowledge: {
-          directory: corpus.directory,
+          // The corpus location is reported relative to the project root, so
+          // the resource does not leak the absolute filesystem layout.
+          directory: relativeCorpusDirectory(corpus.directory),
           records: corpus.records.length,
           loadErrors: corpus.errors.length,
           loadedAt: corpus.loadedAt,
@@ -970,6 +983,15 @@ function formatRecommendationsSummary(result: {
     listing: { title?: string; url: string; price?: number };
     score: { total: number | null };
     reasons: string[];
+    risks: Array<{
+      category: string;
+      claim: string;
+      publisher: string;
+      accessedAt: string;
+      sourceUrl: string;
+    }>;
+    inspectionChecklist: string[];
+    warnings: string[];
   }>;
   cohort: {
     sampleSize: number;
@@ -992,6 +1014,17 @@ function formatRecommendationsSummary(result: {
       `${recommendation.rank}. ${recommendation.listing.title ?? recommendation.listing.url} — ${score}`,
     );
     for (const reason of recommendation.reasons) lines.push(`   - ${reason}`);
+    for (const risk of recommendation.risks) {
+      lines.push(
+        `   ! [${risk.category}] ${risk.claim} (${risk.publisher}, ${risk.accessedAt}) ${risk.sourceUrl}`,
+      );
+    }
+    for (const point of recommendation.inspectionChecklist) {
+      lines.push(`   ? ${point}`);
+    }
+    for (const warning of recommendation.warnings) {
+      lines.push(`   - ${warning}`);
+    }
   }
   for (const warning of result.warnings) lines.push(`- ${warning}`);
   return lines.join("\n");

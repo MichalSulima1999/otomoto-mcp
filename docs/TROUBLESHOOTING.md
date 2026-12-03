@@ -239,7 +239,7 @@ total from the number of observed rows.
 
 ## The response was rejected as too large
 
-**Symptom.** A tool returns `isError: true` with `code: "INVALID_ARGUMENT"` and a
+**Symptom.** A tool returns `isError: true` with `code: "RESPONSE_TOO_LARGE"` and a
 message about the response size limit.
 
 **Cause.** The structured response exceeded `OTOMOTO_MCP_MAX_RESPONSE_BYTES`
@@ -260,10 +260,11 @@ insight is available.
 model", not "this model has no known issues".
 
 **Fix.** Query a broader model name (a generation prefix matches, e.g. `Yaris` matches
-`Yaris II`), or add a new, cited JSON file under `data/model-insights/`. A record
-without a source URL and a date is rejected at load time and reported in `warnings`;
-the `otomoto://health` resource shows the record count and the number of rejected
-files.
+`Yaris II`), or a name the record declares as an alias (`Micra III` finds the record
+curated as `Micra K12`), or add a new, cited JSON file under `data/model-insights/`. A
+record without a source URL and a date is rejected at load time and reported in
+`warnings`; the `otomoto://health` resource shows the record count and the number of
+rejected files.
 
 ## Cache seems stale
 

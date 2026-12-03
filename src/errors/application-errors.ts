@@ -15,6 +15,7 @@ export type ErrorCode =
   | "PARSE_FAILURE"
   | "LISTING_NOT_FOUND"
   | "NO_LISTINGS"
+  | "RESPONSE_TOO_LARGE"
   | "CACHE_FAILURE"
   | "DATABASE_FAILURE"
   | "INTERNAL";
@@ -103,6 +104,13 @@ export class ListingNotFoundError extends AppError {
       retryable: false,
       ...details,
     });
+  }
+}
+
+/** The structured response exceeded the configured server-side size limit. */
+export class ResponseTooLargeError extends AppError {
+  constructor(message: string, details: ErrorDetails = {}) {
+    super("RESPONSE_TOO_LARGE", message, { retryable: false, ...details });
   }
 }
 

@@ -96,6 +96,82 @@ describe("ModelInsightsService", () => {
     }
   });
 
+  it("rejects only the malformed record and keeps the rest of the file", () => {
+    const dir = mkdtempSync(join(tmpdir(), "otomoto-insights-"));
+    try {
+      writeFileSync(
+        join(dir, "mixed.json"),
+        JSON.stringify({
+          schemaVersion: 1,
+          records: [
+            {
+              id: "good",
+              make: "Toyota",
+              model: "Yaris II",
+              category: "reliability",
+              claim: "A cited claim.",
+              sourceType: "community",
+              sourceUrl: "https://example.com/yaris",
+              publisher: "Example",
+              accessedAt: "2026-01-01",
+              confidence: "medium",
+            },
+            {
+              id: "bad",
+              make: "Toyota",
+              model: "Yaris II",
+              category: "reliability",
+              claim: "A claim without a citation.",
+              sourceType: "community",
+              sourceUrl: "not-a-url",
+              publisher: "Nowhere",
+              accessedAt: "2026-01-01",
+              confidence: "high",
+            },
+          ],
+        }),
+        "utf8",
+      );
+
+      const corpus = loadModelInsights(dir);
+
+      expect(corpus.records).toHaveLength(1);
+      expect(corpus.records[0]?.id).toBe("good");
+      expect(corpus.errors).toHaveLength(1);
+      expect(corpus.errors[0]?.message).toContain("bad");
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
+  it("finds a curated model under an alias", () => {
+    h = createHarness([]);
+
+    const byInternalName = h.insights.query({
+      make: "Nissan",
+      model: "Micra K12",
+    });
+    const bySourceName = h.insights.query({
+      make: "Nissan",
+      model: "Micra III",
+    });
+
+    // The internal name finds every curated record of that generation.
+    expect(byInternalName.matched).toBe(3);
+    // The name used by the source finds the record that declares the alias.
+    expect(bySourceName.matched).toBe(1);
+    expect(bySourceName.insights[0]?.id).toBe("nissan-micra-iii-oceny");
+  });
+
+  it("finds the shared Corsa engine record under both generations", () => {
+    h = createHarness([]);
+
+    for (const model of ["Corsa C", "Corsa D", "Corsa C/D"]) {
+      const result = h.insights.query({ make: "Opel", model });
+      expect(result.matched, model).toBeGreaterThan(0);
+    }
+  });
+
   it("reports a rejected knowledge file without breaking the service", () => {
     const dir = mkdtempSync(join(tmpdir(), "otomoto-insights-"));
     try {

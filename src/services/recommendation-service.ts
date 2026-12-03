@@ -102,6 +102,8 @@ export interface RecommendationResult {
   skipped: {
     count: number;
     reasons: Record<string, number>;
+    /** Offers dropped because the shortlist was already full. */
+    droppedByCut: number;
   };
   budget: {
     searchRequests: number;
@@ -155,17 +157,45 @@ export class RecommendationService {
       ...filters,
       forceRefresh,
     };
+    // A preference always wins over the same filter field, and the override is
+    // reported so the caller can see which filters actually reached the source.
+    const overridden: string[] = [];
     if (preferences.maxPrice !== undefined) {
+      if (
+        filters.priceMax !== undefined &&
+        filters.priceMax !== preferences.maxPrice
+      )
+        overridden.push("priceMax");
       searchFilters.priceMax = preferences.maxPrice;
     }
     if (preferences.minYear !== undefined) {
+      if (
+        filters.yearMin !== undefined &&
+        filters.yearMin !== preferences.minYear
+      )
+        overridden.push("yearMin");
       searchFilters.yearMin = preferences.minYear;
     }
     if (preferences.maxMileage !== undefined) {
+      if (
+        filters.mileageMax !== undefined &&
+        filters.mileageMax !== preferences.maxMileage
+      )
+        overridden.push("mileageMax");
       searchFilters.mileageMax = preferences.maxMileage;
     }
     if (preferences.sellerType !== undefined) {
+      if (
+        filters.sellerType !== undefined &&
+        filters.sellerType !== preferences.sellerType
+      )
+        overridden.push("sellerType");
       searchFilters.sellerType = preferences.sellerType;
+    }
+    if (overridden.length > 0) {
+      warnings.push(
+        `The preference overrode the search filter(s): ${overridden.join(", ")}.`,
+      );
     }
 
     const search = await this.deps.search.search({
@@ -201,6 +231,10 @@ export class RecommendationService {
       }))
       .sort((left, right) => right.score - left.score)
       .slice(0, limit);
+    // The shortlist is cut before the detail pages are read, so the offers
+    // left out by this cut never enter the final ranking. The count is
+    // reported instead of silently shrinking the candidate pool.
+    const droppedByCut = Math.max(0, candidates.length - preliminary.length);
 
     const recommendations: CarRecommendation[] = [];
     let detailRequests = 0;
@@ -242,7 +276,8 @@ export class RecommendationService {
       const reasons = criteria
         .filter((criterion) => criterion.score !== null)
         .map((criterion) => `${criterion.label}: ${criterion.detail}`);
-      const risks = this.collectRisks(listing);
+      const { risks, warnings: riskWarnings } = this.collectRisks(listing);
+      listingWarnings.push(...riskWarnings);
       const checklist = this.buildChecklist(listing, risks);
 
       recommendations.push({
@@ -311,9 +346,10 @@ export class RecommendationService {
           0,
         ),
         reasons: skippedReasons,
+        droppedByCut,
       },
       budget: {
-        searchRequests: search.sourceUrls.length,
+        searchRequests: search.cached ? 0 : search.sourceUrls.length,
         detailRequests,
         maxDetailRequests: limit,
       },
@@ -385,7 +421,7 @@ export class RecommendationService {
         weight: weights.price,
         score: priceScore(price, cohortPrices),
         detail:
-          `${formatPln(price)} is at the ${Math.round(percentile * 100)}th percentile of the cohort ` +
+          `${formatPln(price)} is cheaper than ${Math.round(percentile * 100)}% of the cohort ` +
           `(median ${formatPln(cohortMedian)}, ${difference <= 0 ? "" : "+"}${formatPln(difference)} against the median).`,
       });
     }
@@ -460,10 +496,21 @@ export class RecommendationService {
         detail:
           "Equipment is only published on the detail page, which was not fetched for this call.",
       });
+    } else if (listing.equipment.length === 0) {
+      // The parser cannot tell an empty equipment section from a missing one,
+      // so an empty list proves nothing about the car's equipment.
+      criteria.push({
+        key: "equipment",
+        label: CRITERION_LABELS.equipment,
+        weight: weights.equipment,
+        score: null,
+        detail:
+          "The listing publishes no equipment entries, so the requested equipment cannot be verified.",
+      });
     } else {
       const haystack = equipmentText(listing);
       const missing = required.filter(
-        (term) => !haystack.includes(normaliseInsightKey(term)),
+        (term) => !containsEquipmentTerm(haystack, normaliseInsightKey(term)),
       );
       criteria.push({
         key: "equipment",
@@ -515,36 +562,76 @@ export class RecommendationService {
       });
     } else {
       const signals = documentationSignals(listing);
-      const present = signals.filter((signal) => signal.present).length;
+      const published = signals.filter((signal) => signal.state !== "unknown");
+      const present = published.filter((signal) => signal.state === "present");
       criteria.push({
         key: "documentation",
         label: CRITERION_LABELS.documentation,
         weight: weights.documentation,
-        score: signals.length === 0 ? null : present / signals.length,
-        detail: `Published documentation signals: ${present}/${signals.length} (${signals
-          .map((signal) => `${signal.label}: ${signal.present ? "yes" : "no"}`)
-          .join(", ")}).`,
+        // Only the signals the listing actually publishes are scored. A field
+        // the source never mentioned is not evidence that it is missing.
+        score:
+          published.length === 0 ? null : present.length / published.length,
+        detail:
+          published.length === 0
+            ? "The listing publishes no documentation fields, so documentation cannot be assessed."
+            : `Published documentation signals: ${present.length}/${published.length} (${signals
+                .map(
+                  (signal) =>
+                    `${signal.label}: ${describeSignalState(signal.state)}`,
+                )
+                .join(", ")}).`,
       });
     }
 
     return criteria;
   }
 
-  /** Collects cited, dated model-level insights for the listing. */
-  private collectRisks(listing: CarListing): ModelInsight[] {
-    if (!listing.make || !listing.model) return [];
+  /**
+   * Collects cited, dated model-level insights for the listing.
+   *
+   * Generation-specific claims are preferred. When the curated corpus has no
+   * record for the generation the source publishes, the model-level records
+   * are used instead and the caller is told that the generation does not
+   * match the curated one.
+   */
+  private collectRisks(listing: CarListing): {
+    risks: ModelInsight[];
+    warnings: string[];
+  } {
+    if (!listing.make || !listing.model) return { risks: [], warnings: [] };
     const base = { make: listing.make, model: listing.model };
     if (listing.generation !== undefined) {
-      // Prefer generation-specific claims, but fall back to model-level claims
-      // when the source generation label does not match the curated one. The
-      // record itself always states which generation it covers.
       const specific = this.deps.insights.query({
         ...base,
         generation: listing.generation,
       });
-      if (specific.matched > 0) return specific.insights;
+      if (specific.matched > 0)
+        return { risks: specific.insights, warnings: [] };
     }
-    return this.deps.insights.query(base).insights;
+    const fallback = this.deps.insights.query(base);
+    const warnings: string[] = [];
+    const otherGeneration = fallback.insights.filter(
+      (insight) =>
+        insight.generation !== undefined &&
+        listing.generation !== undefined &&
+        !insight.generation
+          .toLowerCase()
+          .includes(listing.generation.toLowerCase()) &&
+        !listing.generation
+          .toLowerCase()
+          .includes(insight.generation.toLowerCase()),
+    );
+    if (otherGeneration.length > 0) {
+      warnings.push(
+        `The curated insights cover a different generation than the listing publishes (${otherGeneration
+          .map((insight) => insight.generation ?? "?")
+          .join(
+            ", ",
+          )} vs ${listing.generation}); they describe the model, not this exact generation.`,
+      );
+    }
+    return { risks: fallback.insights, warnings };
   }
 
   /** Builds a pre-purchase checklist from the cited insights and the listing. */
@@ -583,27 +670,62 @@ export class RecommendationService {
   }
 }
 
+/** Whether the source published a signal, published its absence, or said nothing. */
+type SignalState = "present" | "absent" | "unknown";
+
 interface DocumentationSignal {
   label: string;
-  present: boolean;
+  state: SignalState;
 }
 
-/** Lists the documentation signals published in a detail page. */
+/**
+ * Lists the documentation signals published in a detail page.
+ *
+ * A signal is `present` when the source published it, `absent` when the source
+ * positively published that it is not there, and `unknown` when the source did
+ * not mention it at all. Only the first two count towards the score.
+ */
 function documentationSignals(listing: CarListing): DocumentationSignal[] {
+  const vin: SignalState =
+    listing.hasVin === true || Boolean(listing.vin)
+      ? "present"
+      : listing.hasVin === false
+        ? "absent"
+        : "unknown";
+  const registration: SignalState =
+    listing.hasRegistration === true || Boolean(listing.registration)
+      ? "present"
+      : listing.hasRegistration === false
+        ? "absent"
+        : "unknown";
+  const serviceHistory: SignalState =
+    listing.serviceHistory === true
+      ? "present"
+      : listing.serviceHistory === false
+        ? "absent"
+        : "unknown";
+  const accidentInformation: SignalState =
+    listing.accidentInformation !== undefined ? "present" : "unknown";
+  const photos: SignalState =
+    listing.images.length >= 3
+      ? "present"
+      : listing.images.length > 0
+        ? "absent"
+        : "unknown";
+
   return [
-    { label: "VIN", present: Boolean(listing.vin) || listing.hasVin === true },
-    {
-      label: "registration",
-      present:
-        Boolean(listing.registration) || listing.hasRegistration === true,
-    },
-    { label: "service history", present: listing.serviceHistory === true },
-    {
-      label: "accident information",
-      present: listing.accidentInformation !== undefined,
-    },
-    { label: "photos", present: listing.images.length >= 3 },
+    { label: "VIN", state: vin },
+    { label: "registration", state: registration },
+    { label: "service history", state: serviceHistory },
+    { label: "accident information", state: accidentInformation },
+    { label: "photos", state: photos },
   ];
+}
+
+function describeSignalState(state: SignalState): string {
+  if (state === "present") return "yes";
+  if (state === "absent") return "no";
+  return "not published";
 }
 
 /** Returns the reason a listing is rejected, or null when it stays in. */
@@ -752,6 +874,41 @@ function equipmentText(listing: CarListing): string {
   return normaliseInsightKey(parts.join(" "));
 }
 
+/**
+ * Matches an equipment term against the published equipment text.
+ *
+ * The term must match whole words, so "radio" does not match "radiotelefon".
+ * A multi-word term matches when its words appear in that order, not
+ * necessarily next to each other.
+ */
+function containsEquipmentTerm(haystack: string, needle: string): boolean {
+  if (needle.length === 0) return false;
+  const words = needle.split(" ").filter((word) => word.length > 0);
+  if (words.length === 0) return false;
+  let position = 0;
+  for (const word of words) {
+    let index = haystack.indexOf(word, position);
+    // Skip occurrences that are not whole words ("radio" in "radiotelefon").
+    while (index !== -1 && !isWordBoundary(haystack, index, word.length)) {
+      index = haystack.indexOf(word, index + 1);
+    }
+    if (index === -1) return false;
+    position = index + word.length;
+  }
+  return true;
+}
+
+/** True when the matched word starts and ends on a word boundary. */
+function isWordBoundary(
+  haystack: string,
+  index: number,
+  length: number,
+): boolean {
+  if (index > 0 && haystack[index - 1] !== " ") return false;
+  const end = index + length;
+  return end >= haystack.length || haystack[end] === " ";
+}
+
 function describeCohort(filters: SearchFilters, sampleSize: number): string {
   const parts: string[] = [];
   if (filters.make) parts.push(filters.make);
@@ -765,6 +922,7 @@ function describeCohort(filters: SearchFilters, sampleSize: number): string {
   if (filters.mileageMax !== undefined) {
     parts.push(`do ${filters.mileageMax.toLocaleString("pl-PL")} km`);
   }
+  if (filters.sellerType) parts.push(`sprzedawca: ${filters.sellerType}`);
   const definition = parts.length > 0 ? parts.join(", ") : "bez filtrów";
   return `${definition} (${sampleSize} obserwowanych ofert)`;
 }

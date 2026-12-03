@@ -46,6 +46,11 @@ export const modelInsightSchema = z
     id: z.string().min(1).max(120),
     make: z.string().min(1).max(80),
     model: z.string().min(1).max(120),
+    /**
+     * Other names the same model is known by (for example "Micra III" for
+     * "Micra K12"). A query for an alias matches the record as well.
+     */
+    modelAliases: z.array(z.string().min(1).max(120)).max(5).optional(),
     generation: z.string().min(1).max(80).optional(),
     engine: z.string().min(1).max(120).optional(),
     years: z
@@ -72,10 +77,16 @@ export const modelInsightSchema = z
 
 export type ModelInsight = z.infer<typeof modelInsightSchema>;
 
+/**
+ * Shape of one corpus file.
+ *
+ * The records are deliberately not validated here: each record is checked on
+ * its own by the loader, so a single malformed record rejects only itself.
+ */
 export const modelInsightsFileSchema = z
   .object({
     schemaVersion: z.literal(1).optional(),
-    records: z.array(modelInsightSchema),
+    records: z.array(z.unknown()),
   })
   .strict();
 
@@ -146,7 +157,28 @@ export function loadModelInsights(
         });
         continue;
       }
-      records.push(...validated.data.records);
+      // Every record is validated on its own, so one malformed record rejects
+      // only itself and the rest of the file is still served.
+      for (const [index, record] of validated.data.records.entries()) {
+        const result = modelInsightSchema.safeParse(record);
+        if (result.success) {
+          records.push(result.data);
+          continue;
+        }
+        const id =
+          typeof record === "object" && record !== null && "id" in record
+            ? String((record as { id: unknown }).id)
+            : "without id";
+        errors.push({
+          file,
+          message: `Rejected record ${index} (${id}): ${result.error.issues
+            .map(
+              (issue) =>
+                `${issue.path.join(".") || "record"}: ${issue.message}`,
+            )
+            .join("; ")}`,
+        });
+      }
     } catch (error) {
       errors.push({ file, message: message(error) });
     }

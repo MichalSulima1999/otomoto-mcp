@@ -370,12 +370,18 @@ Notes:
 
 ## 5. Anti-bot / error behaviour observed
 
-| Situation                 | Observed                                      | Handling                          |
-| ------------------------- | --------------------------------------------- | --------------------------------- |
-| Valid search page         | HTTP 200, 32 cards                            | parse                             |
-| Non-existent listing slug | HTTP 404 / 410 / 520                          | `ListingNotFoundError`            |
-| Filter with zero matches  | HTTP 200, "Brak wyników"                      | empty result set, `totalCount: 0` |
-| Rapid requests            | no block observed, but policy is conservative | rate limiter + backoff            |
+| Situation                 | Observed                                      | Handling                                     |
+| ------------------------- | --------------------------------------------- | -------------------------------------------- |
+| Valid search page         | HTTP 200, 32 cards                            | parse                                        |
+| Non-existent listing slug | HTTP 404 / 410                                | `ListingNotFoundError` (records the removal) |
+| Cloudflare origin error   | HTTP 520                                      | retryable `SourceUnavailableError` (no removal recorded) |
+| Filter with zero matches  | HTTP 200, "Brak wyników"                      | empty result set, `totalCount: 0`            |
+| Rapid requests            | no block observed, but policy is conservative | rate limiter + backoff                       |
+
+HTTP 520 is Cloudflare's transient origin error, not evidence that a listing is gone. A
+detail call that receives it fails with a retryable `SOURCE_UNAVAILABLE` and leaves the
+lifecycle log untouched, so one transient failure cannot turn into a permanent
+`removed` event or a bogus `relisted` event.
 
 The server never bypasses CAPTCHA, login, proxies or access controls. If Otomoto starts
 returning `403`/`429`, the tools return a structured error describing the block. Cached

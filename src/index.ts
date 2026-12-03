@@ -8,7 +8,11 @@
 import { StdioServerTransport } from "@modelcontextprotocol/sdk/server/stdio.js";
 import { loadConfig } from "./config/config.js";
 import { Logger, setLogger } from "./utils/logger.js";
-import { buildServer, createContext } from "./mcp/register-tools.js";
+import {
+  buildServer,
+  createContext,
+  TOOL_NAMES,
+} from "./mcp/register-tools.js";
 
 async function main(): Promise<void> {
   const config = loadConfig();
@@ -44,7 +48,7 @@ async function main(): Promise<void> {
   });
 
   await server.connect(transport);
-  log.info("MCP server connected on STDIO", { tools: 5 });
+  log.info("MCP server connected on STDIO", { tools: TOOL_NAMES.length });
 
   const originalStdoutWrite = process.stdout.write.bind(process.stdout);
   // Safety net: never allow accidental stdout writes from dependencies.
